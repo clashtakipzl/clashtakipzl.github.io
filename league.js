@@ -64,7 +64,13 @@ const groupAPI=(()=>{
   if(!sameLog(data,r.tag,{leagueGroupId:state.groupId,seasonId:state.season}))throw Error('group_changed');
   trim();cache.set(key,{log:data,until:Date.now()+15000});return data
  }
- return {query,log,tierOf,compatible,sameLog}
+ async function batch(state,tags,signal){
+  const scope='&group='+enc(state.groupId)+'&season='+enc(state.season)+'&members='+enc(tags.join(','));
+  const res=await direct(state.profile.tag,signal,scope);
+  if(res.leagueGroupId!==state.groupId||String(res.seasonId)!==String(state.season)||!Array.isArray(res.records))return [];
+  return res.records.filter(x=>tags.includes(x.tag))
+ }
+ return {query,log,batch,tierOf,compatible,sameLog}
 })();
 if(typeof module!=='undefined')module.exports=groupAPI;
 

@@ -175,3 +175,4 @@ form{margin-top:24px;width:100%;height:49px;gap:6px}form label{gap:3px;padding:0
 }
 @media(max-width:360px){.zones>div{padding:10px}.zones b{font-size:1rem}#person .event .eventicon{display:none}#person .event{grid-template-columns:minmax(0,1fr) auto auto}.zones small{padding-left:0}}
 
+#coverage:not(:empty){margin:10px 20px;color:var(--muted);font-size:.83rem;text-align:center}

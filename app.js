@@ -26,10 +26,84 @@ const errorText={
  not_found:'Bu etiket için kayıt bulunamadı.',legend_one:'Efsane I haftalık grup takibine dahil değil.'
 };
 const errorFor=code=>errorText[code]||errorText.unavailable;
-function cancel(){
+function cancel(clearGroup=true){
+ if(clearGroup){clearTimeout(collectorTimer);collection?.ctrl?.abort();collection=null}
  ++serial;controller?.abort();clearTimeout(lookupTimer);clearTimeout(timer);
  busy=false;document.body.classList.remove('pending');$('#search').classList.remove('loading');$('#refresh').classList.remove('spin')
 }
+let collectorTimer,collection;
+function beginCollection(carry,delta=[]){
+ if(!carry||!s.backend||s.kind!=='group'){
+  clearTimeout(collectorTimer);collection?.ctrl?.abort();collection=null
+ }
+ if(!s.backend||s.kind!=='group')return;
+ if(!collection)collection={attacks:new Map(),retry:new Map(),busy:false,sign:'',moves:[]};
+ const c=collection;
+ c.moves=[...delta,...c.moves].slice(0,180);
+ const me=s.rows.find(r=>r.tag===s.profile.tag);
+ if(s.log?.attacks&&s.log.attacks.length===me.a)c.attacks.set(me.tag,s.log.attacks);
+ for(const r of s.rows){
+  if(r.a===0)c.attacks.set(r.tag,[]);
+  if(c.attacks.get(r.tag)?.length!==r.a)c.attacks.delete(r.tag)
+ }
+ showCollection(c);if(!c.busy)collect(c)
+}
+function showCollection(c){
+ if(!c||collection!==c)return;
+ const members=new Map(s.rows.map(r=>[r.tag,r])),all=[];
+ let covered=0,complete=true;
+ for(const r of s.rows){
+  const log=c.attacks.get(r.tag);
+  if(!log||log.length!==r.a){complete=false;continue}
+  covered+=log.length;
+  for(const e of battleEvents({attacks:log},r)){
+   all.push(e);
+   const other=members.get(e.oppTag);
+   if(other)all.push({...e,player:other.name,tag:other.tag,opp:r.name,oppTag:r.tag,type:'def',gain:Number.isFinite(e.gain)?40-e.gain:null,mirror:true})
+  }
+ }
+ const total=s.rows.reduce((n,r)=>n+(r.a||0),0);
+ for(const e of battleEvents(s.log,s.profile)){
+  if(e.type==='def'&&!c.attacks.has(e.oppTag))all.push(e)
+ }
+ s.events=[...all,...c.moves.filter(e=>e.type==='move'||!complete)].sort((a,b)=>b.stamp-a.stamp);
+ s.coverage=covered+' / '+total+' saldırı kaydı';
+ const sign=s.rows.map(r=>[r.tag,r.a,r.d,r.cups].join(':')).join(',');
+ if(complete&&sign!==c.sign&&s.league.trends){
+  for(const r of s.rows)r.attackPoints=c.attacks.get(r.tag).reduce((sum,x)=>sum+(Number.isFinite(x.trophies)?x.trophies:NaN),0);
+  calc(s.rows,s.league);c.sign=sign;render();if(memberSelected)paintMember()
+ }else {feed();stamp()}
+}
+async function collect(c){
+ if(c!==collection||c.busy||document.hidden||(!ttl&&c.started))return;
+ clearTimeout(collectorTimer);
+ const pending=s.rows.filter(r=>r.a>0&&!c.attacks.has(r.tag)&&(c.retry.get(r.tag)||0)<Date.now()).slice(0,5);
+ if(!pending.length)return;
+ c.busy=true;c.started=true;
+ const ctrl=c.ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),26000);
+ try{
+  const records=await groupAPI.batch(s,pending.map(r=>r.tag),ctrl.signal);
+  if(c!==collection)return;
+  for(const data of records){
+   const r=s.rows.find(r=>r.tag===data.tag);
+   if(!r||!Array.isArray(data.attacks))continue;
+   if(data.attacks.length===r.a)c.attacks.set(data.tag,data.attacks);
+   else if(data.attacks.length>r.a&&data.attacks.every(e=>Number.isFinite(Date.parse(e.time)))){
+    // The group snapshot can be older than the player log. Match the snapshot until the next poll.
+    const ordered=data.attacks.slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+    c.attacks.set(data.tag,ordered.slice(0,r.a))
+   }
+  }
+  showCollection(c)
+ }catch{}finally{
+  clearTimeout(timeout);c.busy=false;
+  if(c===collection){
+   for(const r of pending)if(!c.attacks.has(r.tag))c.retry.set(r.tag,Date.now()+20000);
+   collectorTimer=setTimeout(()=>collect(c),1800)
+  }
+ }
+}
+
 function home(){
  cancel();reset();note('');$('#tag').value='';$('#dialog').close();s={kind:'landing',tier:35,rows:[],events:[],league:rules(35)};
  try{localStorage.removeItem('ligarena.last');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch{}
@@ -40,7 +114,7 @@ async function load(tag,auto=false){
  if(!valid(tag)){note('Geçerli bir oyuncu etiketi gir. Etiketi oyun profilinden kopyalayabilirsin.');return}
  if(auto&&busy)return;
  if(!auto&&busy&&lastLookup===tag)return;
- cancel();lastLookup=tag;busy=true;
+ cancel(!auto);lastLookup=tag;busy=true;
  const id=serial,start=week(),same=s.profile?.tag===tag&&s.week===start;
  const ctrl=controller=new AbortController(),wait=setTimeout(()=>ctrl.abort(),21000);
  if(!auto){
@@ -71,8 +145,9 @@ async function load(tag,auto=false){
   }
   if(!carry||!auto)reset();
   if(!carry&&memberSelected)$('#dialog').close();
+  const previousEvents=new Set(s.events);
   s={kind,tier:t,profile,rows,league,events,groupId,backend,source:data.source,week:start,season,checked:Date.now(),issue,reason,log};
-  note('');render();schedule();
+  note('');render();beginCollection(carry,events.filter(e=>e.change&&!previousEvents.has(e)));schedule();
   if(carry&&memberSelected&&$('#dialog').open){
    const current=s.rows.find(r=>r.tag===memberSelected.tag);
    if(current){
@@ -149,6 +224,7 @@ function timeLeft(){
  node.textContent=units.join(' ')
 }
 function stamp(){
+ if($('#coverage'))$('#coverage').textContent=s.coverage||'';
  $('#stamp').innerHTML=s.kind==='demo'?'Örnek savaş sonuçları':s.kind==='manual'?'Elle girilen grup':(s.backend&&s.source!=='clashking'?'Supercell':'ClashKing')+' · '+esc(s.err||'')+(s.err?'<br>':'')+'Son kontrol '+clock(s.checked)+' · '+(ttl?ttl+' sn arayla':'Duraklatıldı')
 }
 const zoneTitle={up:'Yükselme',stay:'Ligde kalma',down:'Düşme'};
@@ -179,7 +255,7 @@ function render(){
  if(l.trends){
   $('#overview').hidden=false;
   const used=s.rows.reduce((a,r)=>a+r.a,0),available=s.rows.length*l.max;
-  $('#overview').innerHTML=`<div><small>Güncel yükselme sınırı</small><strong>${fmt(s.rows[l.up-1].cups)} kupa</strong></div><div><small>Tahmini kapanış sınırı</small><strong>${fmt(l.trends.median)} kupa</strong></div><div><small>Kullanılan saldırılar</small><strong>${fmt(used)} / ${fmt(available)}</strong></div><button class="soft" data-action="insights">${icon('chart-column')} Grup analizi</button>`
+  $('#overview').innerHTML=`<div><small>Güncel yükselme sınırı</small><strong>${fmt(s.rows[l.up-1].cups)} kupa</strong></div><div><small>${l.trends.split?'Tahmini kapanış sınırı':'Kapanış ön tahmini'}</small><strong>${fmt(l.trends.median)} kupa</strong></div><div><small>Kullanılan saldırılar</small><strong>${fmt(used)} / ${fmt(available)}</strong></div><button class="soft" data-action="insights">${icon('chart-column')} Grup analizi</button>`
  }
  $('#tabletitle').textContent='Grup Sıralaması';$('#feedtitle').textContent='Savaş Akışı';
  $('#refresh').hidden=sample||manual;$('#refresh').classList.remove('spin');$('#filtertext').textContent=({all:'Tümü',fav:'Favoriler',...zoneTitle})[filter];
@@ -193,11 +269,11 @@ function insights(){
  ${metrics([['Kalan saldırı',fmt(n*l.max-att)],['Kalan savunma',fmt(n*l.max-def)],['Tahmini sınır',fmt(l.trends.median)+' kupa'],['Orta %80 aralığı',fmt(l.trends.floor)+'–'+fmt(l.trends.high)]])}
  <p>${next?'Yükselme sınırındaki '+esc(last.name)+' ile hemen arkasındaki '+esc(next.name)+' arasında '+fmt(last.cups-next.cups)+' kupa var.':''}</p>
  <h3>En yüksek yükselme ihtimalleri</h3>${best.map(r=>'<button class="wide" data-row="'+s.rows.indexOf(r)+'"><span>'+r.rank+'. '+esc(r.name)+'</span><b>'+percent(r.chance)+'</b></button>').join('')}
- <p>2.400 denemenin ortadaki %80’inde son yükselme sınırı bu aralıkta kaldı. Tahminler kalan hakların tamamının kullanılacağını varsayar.</p>`)
+ <p>${l.trends.split?'Saldırı ve savunma kupaları ayrı ayrı hesaplandı.':'Savaş kayıtları toplanırken toplam kupalarla ön tahmin yapılır.'} 2.400 denemenin ortadaki %80’inde son yükselme sınırı bu aralıkta kaldı. Tahminler kalan hakların tamamının kullanılacağını varsayar.</p>`)
 }
 function metrics(items){return '<div class="details">'+items.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'}
 function feed(){
- const events=s.events.filter(e=>feedFilter==='all'||e.type===feedFilter||e.type==='both');
+ const events=s.events.filter(e=>feedFilter==='all'?!e.mirror:e.type===feedFilter||e.type==='both');
  $('#feedtabs').innerHTML=Object.entries({all:'Tümü',atk:'Saldırı',def:'Savunma'}).map(([k,t])=>`<button data-feed="${k}" class="${feedFilter===k?'sel':''}">${t}</button>`).join('');
  $('#feed').innerHTML=events.slice(0,limit).map(e=>{
   const i=s.rows.findIndex(r=>r.tag===e.tag);
@@ -226,7 +302,7 @@ function table(){
 }
 function eventHTML(e){
  const def=e.type==='def',move=e.type==='move',stars=Number.isInteger(e.stars)?[0,1,2].map(i=>'<i class="'+(i<e.stars?'lit':'')+'">'+icon('star',14)+'</i>').join(''):'';
- return `<div class="event"><span class="eventicon ${e.type}">${icon(move?'chart-no-axes-combined':def?'shield':'swords',20)}</span><div><b dir="auto">${esc(e.player)}</b><small>${esc(e.change||((def?'Savunma':'Saldırı')+(e.opp?' · '+e.opp:'')))}</small></div><div class="result"><span>${stars}${e.dmg!=null?' %'+esc(e.dmg):''}</span><small>${esc(e.time)}</small></div><b class="gain ${e.gain<0?'loss':''}">${e.gain!=null?(e.gain>0?'+':'')+esc(e.gain)+icon('trophy',14):'—'}</b></div>`
+ return `<div class="event"><span class="eventicon ${e.type}">${icon(move?'chart-no-axes-combined':def?'shield':'swords',20)}</span><div><b dir="auto">${esc(e.player)}</b><small>${esc(e.change||(e.opp?e.opp:(def?'Savunma':'Saldırı')))}</small></div><div class="result"><span>${stars}${e.dmg!=null?' %'+esc(e.dmg):''}</span><small>${esc(e.time)}</small></div><b class="gain ${e.gain<0?'loss':''}">${e.gain!=null?(e.gain>0?'+':'')+esc(e.gain)+icon('trophy',14):'—'}</b></div>`
 }
 
 const isFav=t=>favorites.some(r=>r.tag===t);
@@ -343,9 +419,9 @@ const actions={
  events:()=>{$('#dashboard').className='showfeed';$('#tabs button').className='';$('#tabs button+button').className='active'},
  help:()=>modal('Lig takibi nasıl çalışır?',`<p>Clash of Clans profilindeki # ile başlayan etiketi veya oyuncu bağlantısını yapıştır. Site her açılışta boş başlar. Favorilerin bu cihazda kalır.</p>
  <h3>Haftalık grup</h3><p>Oyuncunun aktif grubu sezon, lig ve etiket üzerinden doğrulanır. Grup üyesine dokunarak o oyuncunun saldırı ve savunma kayıtlarını incele. Efsane I genel sıralaması gösterilmez.</p>
- <h3>Savaş akışı</h3><p>Sayfa açıkken iki kontrol arasında değişen saldırı, savunma, kupa ve sıralar gösterilir. Değişim saati tespit anıdır. Ayrıntılı savaşlarda kaynağın bildirdiği saat kullanılır. Sonuçlar gecikebilir veya toplu gelebilir. Devam eden saldırı bilgisi sunulmaz.</p>
+ <h3>Savaş akışı</h3><p>Sayfa açıkken iki kontrol arasında değişen saldırı, savunma, kupa ve sıralar gösterilir. Değişim saati tespit anıdır. Ayrıntılı savaşlarda kaynağın bildirdiği saat kullanılır. Tümü sekmesi her karşılaşmayı saldıran taraf üzerinden bir kez gösterir. Savunma sekmesinde aynı maçın savunmadaki oyuncuya kalan kupası gösterilir. Sonuçlar gecikebilir veya toplu gelebilir. Devam eden saldırı bilgisi sunulmaz.</p>
  <h3>Yüzde hesabı</h3><p>İlk yüzde, sıranın grup büyüklüğüne oranıdır. Lig kurallarına ve grup büyüklüğüne göre yükselme ve düşme sınırları yuvarlanır. Eşit kupada kaynağın sırası esas alınır.</p>
- <p>2.400 simülasyonda tüm kalan hakların kullanılacağı varsayılır. Grup yıldız ortalaması ve oyuncunun kupa performansı kullanılır. Yıldız yoksa başlangıç ortalaması saldırıda 31, savunmada 9 kupadır. Her savaşta 0–40 kupa modellenir. Eşit tahminlerde sıra kura ile belirlenir. Yüzdeler resmî sonuç veya garanti değildir.</p><button class="wide" data-action="import">Kendi grup listemi gir</button><button class="wide" data-action="sample">Örnek grubu incele</button>`),
+ <p>2.400 simülasyonda tüm kalan hakların kullanılacağı varsayılır. Başlangıç ortalaması saldırıda 31, savunmada 9 kupadır. Saldırı ve savunma performansı ayrı tahmin edilir. Tüm saldırılar yüklenince ortalamalar gerçek kupa dağılımıyla güncellenir. Kalan saldırılar ve savunmalar rastgele eşleştirilir ve maç başına 40 kupa paylaştırılır. Eşit tahminlerde sıra kura ile belirlenir. Yüzdeler resmî sonuç veya garanti değildir.</p><button class="wide" data-action="import">Kendi grup listemi gir</button><button class="wide" data-action="sample">Örnek grubu incele</button>`),
  sample:()=>{$('#dialog').close();demo()},
  settings:()=>modal('Takip ayarları',`<label>Kontrol aralığı<select id="interval">${[10,15,30,60,0].map(t=>'<option value="'+t+'" '+(ttl===t?'selected':'')+'>'+(t?t+' saniye':'Sadece elle yenile')+'</option>').join('')}</select></label><p>Kontroller yalnızca sayfa görünürken çalışır. Veri kaynağı daha seyrek güncellenebilir.</p><button class="gold wide" data-action="saveSettings">Kaydet</button><button class="wide" data-action="import">Grup listesini içe aktar</button><details><summary>Veri bağlantısı</summary><p>Önce LigArena sunucusuyla Supercell grubu sorgulanır. Bağlantı hazır değilse ClashKing kayıtları kullanılır. Devam eden saldırılar gösterilemez.</p></details>`),
  saveSettings:()=>{ttl=Number($('#interval').value);save('ttl',ttl);$('#dialog').close();if(s.profile)load(s.profile.tag,true);toast('Takip ayarları kaydedildi')},

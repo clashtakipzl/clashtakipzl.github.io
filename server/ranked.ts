@@ -39,7 +39,9 @@ export async function ranked(req:Request){
  if(q.get('status')==='1')return reply({configuration:status})
  const host=relay?'https://cocproxy.royaleapi.dev':bearer?'https://api.clashofclans.com':'https://proxy.clashk.ing'
  if(limited(req))return reply({error:'busy'},429)
- const cacheId=[tag,scope,season].join('|')
+ const batch=q.get('members')?.split(',')||[]
+ if(batch.length&&(!scope||batch.length>5||!batch.every(valid)))return reply({error:'invalid_request'},400)
+ const cacheId=[tag,scope,season,batch.join(',')].join('|')
  const old=memo.get(cacheId)
  if(old&&old.until>Date.now())return reply(old.body)
  const api=async(path:string)=>{
@@ -57,6 +59,31 @@ export async function ranked(req:Request){
   if(!valid(id)||!/^\d{1,13}$/.test(sid)||Number(sid)<=0)return reply({profile,reason:'unregistered'})
   const g=await api('leaguegroup/'+enc(id)+'/'+sid+'?playerTag='+enc(tag))
   if(!g.members?.some((m:Item)=>m.playerTag===tag))return reply({error:'wrong_group'})
+  if(batch.length){
+   const allowed=new Set(g.members.map((m:Item)=>m.playerTag))
+   const tags=[...new Set(batch)].filter(m=>allowed.has(m))
+   const results:Item[]=[]
+   const read=async(member:string)=>{
+    const row=g.members.find((m:Item)=>m.playerTag===member)
+    const count=(row.attackWinCount||0)+(row.attackLoseCount||row.attackLossCount||0)
+    const cacheKey='attacks|'+[id,sid,member,count].join('|')
+    const previous=memo.get(cacheKey)
+    if(previous&&previous.until>Date.now())return previous.body
+    try{
+     const other=member===tag?g:await api('leaguegroup/'+enc(id)+'/'+sid+'?playerTag='+enc(member))
+     if(!other.members?.some((m:Item)=>m.playerTag===member)||!Array.isArray(other.attackLogs))return null
+     const record={tag:member,attacks:logList(other.attackLogs)}
+     if(record.attacks.length===count)memo.set(cacheKey,{body:record,until:Date.now()+180000})
+     return record
+    }catch{return null}
+   }
+   for(let i=0;i<tags.length;i+=2){
+    const pair=await Promise.all(tags.slice(i,i+2).map(read))
+    for(const val of pair)if(val)results.push(val)
+   }
+   if(memo.size>250)memo.clear()
+   return reply({leagueGroupId:id,seasonId:sid,records:results})
+  }
   const log={tag,leagueGroupId:id,seasonId:sid,attacks:logList(g.attackLogs),defenses:logList(g.defenseLogs)}
   const group={leagueGroupId:id,seasonId:sid,league:p.leagueTier,members:g.members.map((m:Item)=>({
    tag:m.playerTag,name:m.playerName,clanName:m.clanName,townHallLevel:m.townHallLevel??m.townHall,leagueTrophies:m.leagueTrophies,

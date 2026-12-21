@@ -36,3 +36,13 @@ test('completed week ranks become final',()=>{
  const rows=calc(example().map(r=>({...r,a:30,d:30})),rules(35))
  assert(rows.every(r=>r.chance===(r.rank<=3?100:0)&&r.risk===(r.rank>85?100:0)))
 })
+test('partial week switches to separate estimates when all attack logs arrive',()=>{
+ const l=rules(35),rows=Array.from({length:100},(_,i)=>({rank:i+1,a:i<10?10:0,d:1,cups:i<10?328:8}))
+ calc(rows,l)
+ assert.equal(l.trends.split,false)
+ rows.slice(0,10).forEach(r=>r.attackPoints=320)
+ calc(rows,l)
+ assert.equal(l.trends.split,true)
+ assert(Math.abs(rows.reduce((sum,r)=>sum+r.chance,0)-300)<1e-6)
+ assert(Math.abs(rows.reduce((sum,r)=>sum+r.expected,0)-120000)<=50)
+})
