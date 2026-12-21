@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e15"><meta name="referrer" content="no-referrer">
+<title>LigArena • Clash of Clans Lig Takibi</title><meta name="description" content="Oyuncu etiketinle Clash of Clans lig grubunu, savaş sonuçlarını ve yükselme ihtimallerini takip et.">
+<link rel="icon" href="badge.webp"><link rel="preload" as="font" href="font.woff" type="font/woff" crossorigin><link rel="stylesheet" href="style.css">
+<script defer src="model.js"></script><script defer src="app.js"></script></head>
+<body>
+<header><div class="wrap top">
+<button class="brand" data-action="home" aria-label="LigArena ana sayfa"><svg viewBox="0 0 52 52" width="43" height="43" aria-hidden="true"><path fill="#fb9b1c" d="M3 6 26 1 49 6 47 29 40 40 26 51 12 40 5 29Z"/><path fill="#ffdb58" d="M3 6 26 1V51L12 40 5 29Z"/><path fill="#191d27" d="M8 10 26 6 44 10 42 28 36 37 26 45 16 37 10 28Z"/><path fill="#ffb82e" d="M14 12 20 13 37 31 34 34ZM38 12 32 13 15 31 18 34Z"/><path stroke="#ffcd44" stroke-width="3" d="M20 35 12 27M32 35 40 27M17 31 14 35M35 31 38 35"/></svg><span>Lig<b>Arena</b></span></button>
+<nav><button class="active" data-action="top"><i data-i="trophy"></i>Lig Takibi</button><button data-action="favs"><i data-i="star"></i>Favorilerim</button></nav>
+<div class="righttop"><button data-action="help" aria-label="Nasıl çalışır?"><i data-i="circle-question-mark"></i><span>Nasıl çalışır?</span></button><button class="iconbtn" data-action="settings" aria-label="Takip ayarları"><i data-i="settings"></i></button></div>
+</div></header>
+<main class="wrap">
+<section id="hero">
+<div class="heroContent">
+<div class="overline"><span></span> CLASH OF CLANS</div>
+<h1>Lig <em>Takibi</em></h1>
+<p>Grubunu bul, savaşları ve yükselme şansını takip et.</p>
+<form id="search"><label><i data-i="hash"></i><input id="tag" aria-label="Oyuncu etiketi" placeholder="Oyuncu etiketini gir" autocorrect="off" spellcheck="false" autocomplete="off" autocapitalize="characters" maxlength="150"></label><button id="submit" class="gold"><i data-i="search"></i>Ligimi Bul</button></form>
+</div></section>
+<div id="message" role="status"></div>
+<div id="summary"></div>
+<div id="notice"></div>
+<div id="tabs"><button class="active" data-action="stand"><i data-i="trophy"></i>Sıralama</button><button data-action="events"><i data-i="activity"></i>Savaş Akışı</button></div>
+<div id="dashboard">
+<section class="panel board">
+<div class="panelhead"><h2><i data-i="trophy"></i><span id="tabletitle">Lig Sıralaması</span></h2>
+<div class="actions"><button class="iconbtn" data-action="find" aria-label="Listede oyuncu ara"><i data-i="search"></i></button><button class="filter" data-action="filter"><i data-i="list-filter"></i><span id="filtertext">Tümü</span><i data-i="chevron-down"></i></button></div></div>
+<div id="findbar" hidden><input type="search" placeholder="İsim veya etiket ara" aria-label="Listede ara" id="find"><button data-action="find" aria-label="Aramayı kapat"><i data-i="x"></i></button></div>
+<div id="ranking"></div>
+<div id="pages"></div></section>
+<section class="panel stream">
+<div class="panelhead"><h2><i data-i="activity"></i><span id="feedtitle">Savaş Akışı</span></h2><button id="refresh" class="iconbtn" data-action="refresh" aria-label="Şimdi yenile"><i data-i="refresh-cw"></i></button></div>
+<div id="feedtabs"></div><div id="feed"></div><div id="stamp"></div></section></div>
+<footer><div>LigArena • Veriler <a href="https://api.clashk.ing/" target="_blank" rel="noopener">ClashKing</a> üzerinden alınır. <a href="https://support.supercell.com/clash-of-clans/tr/articles/ranked-leagues-5.html" target="_blank" rel="noopener">Lig kuralları</a></div><div>Bu içerik resmî değildir. Supercell tarafından desteklenmez. <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noopener">Fan içerik politikası</a></div></footer>
+</main>
+<dialog id="dialog"><div id="modal"></div></dialog><div role="status" id="toast"></div>
+</body></html>
