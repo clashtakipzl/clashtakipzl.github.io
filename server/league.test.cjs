@@ -1,0 +1,38 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const api=require('../league.js')
+const {calc,rules,example,week}=require('../model.js')
+const start=week(), tier={id:105000035}
+const profile={leagueTier:tier,tag:'#PUU0000'}
+const data={league:tier,leagueGroupId:'#QQQ2222',seasonId:String(start),members:[profile,{tag:'#PUU000P'}]}
+test('group must contain requested player and match current week and league',()=>{
+ assert(api.compatible(data,profile,start))
+ for(const miss of [{league:{id:105000036}},{seasonId:start-604800},{members:[{tag:'#2QG000'},{tag:'#228890'}]},{members:[profile,profile]}]){
+  assert(!api.compatible({...data,...miss},profile,start))
+ }
+})
+test('battle log must belong to the selected player and group',()=>{
+ const log={tag:profile.tag,leagueGroupId:data.leagueGroupId,seasonId:start}
+ assert(api.sameLog(log,profile.tag,data))
+ assert(!api.sameLog(log,'#PUU000P',data))
+ assert(!api.sameLog({...log,seasonId:start-604800},profile.tag,data))
+ assert(!api.sameLog({...log,leagueGroupId:'#PUUU2'},profile.tag,data))
+})
+test('Monday 05:00 UTC rollover',()=>{
+ assert.equal(week(Date.parse('2026-12-21T05:00Z')),1797829200)
+ assert.equal(week(Date.parse('2026-12-21T04:59Z')),1797829200-604800)
+})
+test('Legend II has 3 promotion and 15 demotion slots in 100',()=>{
+ const l=rules(35),rows=calc(example(),l)
+ for(const [k,n] of [['chance',3],['risk',15],['first',1]])assert(Math.abs(rows.reduce((sum,r)=>sum+r[k],0)-n*100)<1e-6)
+ assert(l.trends.floor<=l.trends.median&&l.trends.median<=l.trends.high)
+ assert(rows.every(r=>r.expected>=r.cups&&r.expected<=r.cups+(60-r.a-r.d)*40))
+})
+test('no predictions when missing counts, no invented match results',()=>{
+ const rows=example(); rows[0].a=null
+ assert(calc(rows,rules(35)).every(r=>r.chance===null))
+})
+test('completed week ranks become final',()=>{
+ const rows=calc(example().map(r=>({...r,a:30,d:30})),rules(35))
+ assert(rows.every(r=>r.chance===(r.rank<=3?100:0)&&r.risk===(r.rank>85?100:0)))
+})

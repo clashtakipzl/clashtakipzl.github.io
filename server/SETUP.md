@@ -1,12 +1,18 @@
-# LigArena için isteğe bağlı Supercell bağlantısı
+# LigArena • Haftalık lig verileri
 
-GitHub Pages sürümü varsayılan olarak [ClashKing](https://api.clashk.ing/) verilerini okur. Oyuncunun haftalık grubu kaydedilmemişse yalnızca eldeki lig verilerini gösterir. Alternatif sunucu oyuncu ve grup sorgularını Supercell API üzerinden yapar. Oyun içinde devam eden saldırılar bu API'de sunulmaz.
+GitHub Pages arayüzü, LigArena projesindeki `ranked` adlı Supabase Edge Function üzerinden oyuncu ve grup sorgularını yapar. Sunucu kodu [ranked.ts](./ranked.ts) dosyasındadır. Uygulama herkese açık oyun verileri için tasarlanmıştır. Web uygulamasındaki Supabase yayın anahtarı gizli değildir. Veritabanı tablosu kullanılmaz.
 
-## Kurulum
+## Yönetici bağlantısı
 
-1. [Clash of Clans geliştirici portalında](https://developer.clashofclans.com/) sadece bu uygulama için yeni bir anahtar oluştur. Sabit çıkış IP adresin varsa onu kullan. Cloudflare Workers üzerinde sabit çıkış adresin yoksa isteğe bağlı [RoyaleAPI geçidi](https://docs.royaleapi.com/proxy) kullanılabilir. Bu durumda portalda geçidin belgelerindeki IP adresini tanımla. Bu seçenek anahtarını ve sorgularını RoyaleAPI'ye iletir.
-2. Cloudflare Workers panelinde bir Worker oluştur. Düzenleyiciye [worker.mjs](./worker.mjs) içeriğini yerleştir. Ayarlarda **COC_TOKEN** adlı bir gizli değişken oluştur ve anahtarı yalnızca oraya kaydet. GitHub'a, siteye veya sohbete anahtar yazma.
-3. Yalnızca geçit seçeneğinde **USE_ROYALEAPI** değişkenine küçük harflerle `yes` değerini ver. Varsayılan bağlantı doğrudan Supercell'e gider. Sorguları ve kotayı korumak için sunucunda istek sınırı uygula. Tarayıcı kökeni kontrolü tek başına kimlik doğrulaması sağlamaz.
-4. Worker'ı yayınla. LigArena'da dişli simgesini aç, **Supercell sunucu bağlantısı** altında Worker'ın HTTPS adresini gir ve kaydet. Bu tercih yalnızca bu tarayıcıda saklanır. Varsayılan kaynağa dönmek için adresi temizle.
+1. [Clash of Clans geliştirici hesabında](https://developer.clashofclans.com/#/account) bu uygulamaya özel bir API anahtarı oluştur.
+2. [RoyaleAPI sabit IP hizmetini](https://docs.royaleapi.com/proxy) kullanacaksan izin verilen adresi belgelerdeki değerle sınırla. Bu yöntem API anahtarını ve oyuncu sorgularını RoyaleAPI üzerinden Supercell’e iletir. Aralık 2026 için adres `45.79.218.79`.
+3. [Edge Function Secrets](https://supabase.com/dashboard/project/_/functions/secrets) ekranında LigArena projesini seç. `COC_ROYALEAPI_TOKEN` adıyla yeni bir gizli ayar oluştur. Değer alanına yalnızca anahtarı yapıştırıp kaydet. Sohbete, GitHub’a ve oyuncu arama alanına anahtar yazma.
+4. Sabit çıkış IP’si olan bir sunucuda doğrudan Supercell’e bağlanmak istersen geçit anahtarını kaldır ve `COC_TOKEN` kullan. Bu yöntemde kendi çıkış IP adresini tanımlaman gerekir.
 
-Sunucu yalnızca oyuncu etiketi alır. İlgili hafta ve grup kimliğini oyuncu profilinden okuyup grup üyelerini ve izin verilen savaş sonuçlarını döndürür. Oyuncunun kayıtlı olduğu bir turnuva bulunmazsa grup boş kalır. Bir bağlantı hatasında arayüz açık kaynağa döner.
+Anahtar tanımlanmadığında yalnızca herkese açık ClashKing verileri denenir. Benzer liglerin veya başka haftaların sıralamaları kullanılamaz. Bağlantı, etkin grubu ve kaynağın izin verdiği savaş sonuçlarını okur. Başlamış bir saldırıyı canlı izleyemez.
+
+## Veri doğrulaması
+
+Her oyuncu seçildiğinde sunucu aktif grubu ve turnuvayı tekrar doğrular. Grup veya sezon değişmişse farklı bir oyuncunun kayıtlarını göstermez. Sunucu aynı yanıtı sekiz saniyeye kadar bellekte tutabilir. Tarayıcı sayfa görünürken varsayılan olarak 15 saniye aralıklarla kontrol eder. Trafiği Supabase projesinin kullanım ekranından izle. Sunucudaki istek sınırı çalışan işlem başınadır.
+
+`node --test server/league.test.cjs` komutu hesaplama ve grup doğrulama testlerini çalıştırır.

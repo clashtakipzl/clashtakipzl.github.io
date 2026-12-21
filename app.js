@@ -7,43 +7,133 @@ function save(k,v){try{localStorage.setItem('ligarena.'+k,JSON.stringify(v))}cat
 const {rules,week,calc,example}=arenaModel,fmt=n=>n.toLocaleString('tr-TR'),percent=n=>n==null?'—':n>0&&n<.1?'&lt;%0,1':n<100&&n>99.9?'&gt;%99,9':'%'+fmt(+n.toFixed(1));
 const normalize=v=>{let s=v.trim();try{if(s.includes('://'))s=new URL(s).searchParams.get('tag')||'';s=decodeURIComponent(s)}catch{return ''}return '#'+s.replace(/\s/g,'').replace(/^#/,'').toUpperCase().replaceAll('O','0')};
 const valid=t=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t),clock=t=>new Date(t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),enc=encodeURIComponent;
-let s={},filter='all',sort='rank',dir=1,term='',page=0,feedFilter='all',limit=9,serial=0,busy=false,timer,ttl=read('ttl',15),favorites=read('favs',[]),worker=read('worker',''),toastTimer;
+let s={},filter='all',sort='rank',dir=1,term='',page=0,feedFilter='all',limit=9,serial=0,busy=false,timer,ttl=read('ttl',15),favorites=read('favs',[]),toastTimer;
 const toast=t=>{clearTimeout(toastTimer);$('#toast').textContent=t;$('#toast').className='on';toastTimer=setTimeout(()=>$('#toast').className='',3300)};
 const note=t=>$('#message').innerHTML=t?icon('circle-alert')+'<span>'+esc(t)+'</span>':'';
 function reset(){filter='all';term='';page=0;sort='rank';dir=1;limit=9;feedFilter='all';$('#find').value='';$('#findbar').hidden=true;$('#dashboard').className='';$('#tabs button').className='active';$('#tabs button+button').className=''}
 function demo(){
- ++serial;clearTimeout(timer);reset();busy=false;document.body.classList.remove('pending');$('#search').classList.remove('loading');$('#tag').value='';note('');
+ cancel();reset();$('#tag').value='';note('');
  const league=rules(35),rows=calc(example(),league);
  s={kind:'demo',tier:35,league,rows,events:[0,3,1,5,2,7,12,6,10].map((n,i)=>({player:rows[n].name,tag:rows[n].tag,type:[1,4,5,8].includes(i)?'def':'atk',time:['14:36','14:34','14:30','14:22','14:18','14:09','13:58','13:51','13:40'][i],stars:[3,2,3,2,1,2,3,3,2][i],dmg:[100,87,100,94,49,79,100,100,86][i],gain:[40,12,40,30,25,15,40,40,12][i]}))};render()
 }
-async function json(path,signal,host='https://api.clashk.ing/v2/'){
- const r=await fetch(host+path,{cache:'no-store',signal,credentials:'omit',referrerPolicy:'no-referrer'});
- if(!r.ok)throw Error(r.status===429?'Sorgu sınırına ulaşıldı. Biraz sonra tekrar dene.':'Veri servisine ulaşılamadı ('+r.status+').');
- return r.json();
+let lookupTimer,controller,memberCtrl,memberSelected=null,view='atk',selectedLog,logError='',lastLookup='',lastUpdate=0,pasted=false;
+const errorText={
+ unavailable:'Veri hizmeti şu an yanıt vermiyor.',timeout:'Bağlantı zaman aşımına uğradı.',busy:'Sorgu sınırına ulaşıldı. Biraz sonra tekrar dene.',
+ no_profile:'Etiket bulunamadı. Oyundaki profilinden kopyalayarak tekrar dene.',
+ group_changed:'Grup veya hafta değişti. Grubu yeniden sorgula.',wrong_group:'Kayıt bu oyuncunun haftalık grubuyla eşleşmedi.',
+ missing_group:'Bu haftanın oyuncu listesi açık kaynakta henüz yok.',unregistered:'Oyuncunun aktif turnuva grubu görünmüyor.',
+ not_configured:'Supercell bağlantısı henüz etkinleştirilmedi.',token_or_ip:'Sunucunun Supercell erişimi reddedildi. Anahtar ve IP ayarları kontrol edilmeli.',
+ not_found:'Bu etiket için kayıt bulunamadı.',legend_one:'Efsane I haftalık grup takibine dahil değil.'
+};
+const errorFor=code=>errorText[code]||errorText.unavailable;
+function cancel(){
+ ++serial;controller?.abort();clearTimeout(lookupTimer);clearTimeout(timer);
+ busy=false;document.body.classList.remove('pending');$('#search').classList.remove('loading');$('#refresh').classList.remove('spin')
+}
+function home(){
+ cancel();reset();note('');$('#tag').value='';$('#dialog').close();s={kind:'landing',tier:35,rows:[],events:[],league:rules(35)};
+ try{localStorage.removeItem('ligarena.last');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}catch{}
+ render()
+}
+async function load(tag,auto=false){
+ clearTimeout(lookupTimer);
+ if(!valid(tag)){note('Geçerli bir oyuncu etiketi gir. Etiketi oyun profilinden kopyalayabilirsin.');return}
+ if(auto&&busy)return;
+ if(!auto&&busy&&lastLookup===tag)return;
+ cancel();lastLookup=tag;busy=true;
+ const id=serial,start=week(),same=s.profile?.tag===tag&&s.week===start;
+ const ctrl=controller=new AbortController(),wait=setTimeout(()=>ctrl.abort(),21000);
+ if(!auto){
+  $('#tag').value=tag.slice(1);$('#message').innerHTML=icon('search')+' Oyuncu ve haftalık grubu aranıyor…';
+  document.body.classList.add('pending')
+ }
+ $('#search').classList.add('loading');$('#refresh').classList.add('spin');
+ try{
+  const data=await groupAPI.query(tag,start,ctrl.signal);
+  if(id!==serial)return;
+  const {profile,group,log,backend,issue,reason}=data;
+  const tier=groupAPI.tierOf(profile.leagueTier),t=tier>=1&&tier<=36?tier:0;
+  const groupId=group?.leagueGroupId,season=group?.seasonId;
+  let kind=group?'group':'missing',rows=[],events=[],league=rules(t);
+  const carry=same&&s.kind===kind&&s.groupId===groupId&&s.tier===t&&String(s.season)===String(season)&&backend===s.backend;
+  if(!group&&auto&&same&&s.kind==='group'&&s.tier===t&&reason!=='unregistered')throw Error(reason);
+  if(group){
+   rows=members(group.members);league=rules(t,rows.length);
+   league.incomplete=(t===35||t===34)&&rows.length!==100;
+   const unchanged=carry&&rows.length===s.rows.length&&rows.every((r,i)=>['tag','cups','a','d','stars','name','clan'].every(k=>r[k]===s.rows[i][k]));
+   if(unchanged){rows=s.rows;league=s.league}else calc(rows,league);
+   events=battleEvents(log,profile);
+   if(carry){
+    const delta=changes(s.rows,rows);
+    if(delta.length)toast(delta.length+' oyuncunun verisi değişti');
+    events=[...delta,...events,...s.events.filter(e=>e.change||(!log&&e.tag===tag))].sort((a,b)=>b.stamp-a.stamp).slice(0,400)
+   }
+  }
+  if(!carry||!auto)reset();
+  if(!carry&&memberSelected)$('#dialog').close();
+  s={kind,tier:t,profile,rows,league,events,groupId,backend,source:data.source,week:start,season,checked:Date.now(),issue,reason,log};
+  note('');render();schedule();
+  if(carry&&memberSelected&&$('#dialog').open){
+   const current=s.rows.find(r=>r.tag===memberSelected.tag);
+   if(current){
+    const changed=current.a!==memberSelected.a||current.d!==memberSelected.d||current.cups!==memberSelected.cups;
+    memberSelected=current;
+    if(changed||Date.now()-lastUpdate>30000)readMember(current);
+    else paintMember()
+   }
+  }
+ }catch(e){
+  if(id!==serial)return;
+  const msg=errorFor(ctrl.signal.aborted?'timeout':e.message);
+  if(auto){s.err=msg;stamp();$('#message').innerHTML=icon('circle-alert')+esc(msg)+' Son başarılı kontrol '+clock(s.checked);schedule(Math.max(ttl,45))}
+  else{reset();s={kind:'landing',tier:35,rows:[],league:rules(35),events:[]};render();note(tag+' · '+msg)}
+ }finally{
+  clearTimeout(wait);if(id===serial){busy=false;document.body.classList.remove('pending');$('#search').classList.remove('loading');$('#refresh').classList.remove('spin')}
+ }
+}
+function inputChanged(e){
+ const raw=$('#tag').value.trim(),tag=normalize(raw),wasPaste=pasted||e.inputType==='insertFromPaste';pasted=false;
+ clearTimeout(lookupTimer);
+ if(!raw){home();return}
+ if(tag!==s.profile?.tag||!valid(tag)||busy){cancel();reset();s={kind:'landing',tier:35,rows:[],league:rules(35),events:[]};render();note('')}
+ if(valid(tag)){
+  lookupTimer=setTimeout(()=>load(tag),wasPaste?110:tag.length<9?1300:800);
+ }else if(wasPaste)note('Etiketi oyun profilinden kopyala. Örneğin # ile başlayan oyuncu kodunu kullanabilirsin.')
+}
+function count(r,prefix){
+ if(r.missingCounts)return null;
+ const w=r[prefix+'Wins']??r[prefix+'WinCount'],l=r[prefix+'Losses']??r[prefix+'LoseCount']??r[prefix+'LossCount'];
+ if(w==null&&l==null)return null;
+ return Number(w||0)+Number(l||0)
 }
 function members(list){
- return list.map((r,i)=>({name:r.name??r.playerName,tag:r.tag??r.playerTag,th:r.townHallLevel??r.townHall,clan:r.clanName,cups:r.leagueTrophies??0,stars:r.attackStars??r.attackStarCount,a:(r.attackWins??r.attackWinCount??0)+(r.attackLosses??r.attackLoseCount??r.attackLossCount??0),d:(r.defenseWins??r.defenseWinCount??0)+(r.defenseLosses??r.defenseLoseCount??r.defenseLossCount??0),order:r.placement??i+1})).sort((a,b)=>b.cups-a.cups||a.order-b.order).map((r,i)=>({...r,rank:i+1}))
+ return list.map((r,i)=>({name:String(r.name??r.playerName??''),tag:String(r.tag??r.playerTag??''),th:r.townHallLevel??r.townHall,clan:r.clanName,
+  cups:Number(r.leagueTrophies??0),stars:r.attackStars??r.attackStarCount,a:count(r,'attack'),d:count(r,'defense'),order:Number(r.placement)||i+1
+ })).sort((a,b)=>b.cups-a.cups||a.order-b.order).map((r,i)=>({...r,rank:i+1}))
 }
 function battleEvents(log,p){
- let out=[];
+ const out=[];
  for(const [k,type] of [['attacks','atk'],['defenses','def']]){
   for(const item of (log?.[k]||[])){
-   if(item.automatic||!item.time)continue;
-   const stamp=Date.parse(item.time.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6'));
-   if(!Number.isFinite(stamp))continue;
-   out.push({type,player:p.name,tag:p.tag,opp:item.opponent?.name,stamp,time:new Date(stamp).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),stars:item.stars,dmg:item.destructionPercentage,gain:item.trophies});
+   const raw=item.time||item.creationTime||item.battleTime;
+   const date=typeof raw==='number'?raw*(raw<1e11?1000:1):Date.parse(String(raw||'').replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6'));
+   const stamp=Number.isFinite(date)?date:0;
+   out.push({type,player:p.name,tag:p.tag,opp:item.opponent?.name||item.opponentName,oppTag:item.opponent?.tag||item.opponentPlayerTag,stamp,
+    time:stamp?new Date(stamp).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Saat yok',
+    stars:item.stars,dmg:item.destructionPercentage,gain:item.trophies,auto:!!item.automatic,duration:item.duration});
   }
  }
  return out.sort((a,b)=>b.stamp-a.stamp)
 }
-function changes(old,rows,global){
+
+function changes(old,rows){
  const before=new Map(old.map(r=>[r.tag,r])),out=[];
  for(const r of rows){
   const o=before.get(r.tag);if(!o)continue;
   const a=r.a-o.a,d=r.d-o.d,delta=r.cups-o.cups,jump=o.rank-r.rank;
   if(!delta&&!jump&&!a&&!d)continue;
   let text=[];if(a>0)text.push(a+' saldırı');if(d>0)text.push(d+' savunma');if(jump)text.push(o.rank+'. → '+r.rank+'. sıra');
-  out.push({player:r.name,tag:r.tag,type:global?'move':a&&d?'both':a?'atk':d?'def':'move',time:clock(Date.now()),stamp:Date.now(),change:text.join(' · ')||'Kupa değişimi',gain:delta})
+  out.push({player:r.name,tag:r.tag,type:a&&d?'both':a?'atk':d?'def':'move',time:clock(Date.now()),stamp:Date.now(),change:text.join(' · ')||'Kupa değişimi',gain:delta})
  }
  return out;
 }
@@ -51,74 +141,7 @@ function schedule(delay=ttl){
  clearTimeout(timer);if(!s.profile||s.kind==='manual'||!ttl||document.hidden)return;
  timer=setTimeout(()=>load(s.profile.tag,true),delay*1000)
 }
-async function load(tag,auto=false){
- if(!valid(tag)){note('Geçerli bir oyuncu etiketi gir. Etiketi oyun profilinden kopyalayabilirsin.');return}
- if(auto&&busy)return;
- const id=++serial,ctrl=new AbortController(),wait=setTimeout(()=>ctrl.abort(),18000),get=p=>json(p,ctrl.signal);
- clearTimeout(timer);busy=true;note('');if(!auto){$('#message').innerHTML=icon('search')+' Oyuncu ve grup bilgileri aranıyor…';document.body.classList.add('pending')}$('#search').classList.add('loading');$('#refresh').classList.add('spin');
- const path='player/'+enc(tag),start=week(),same=s.profile?.tag===tag&&s.week===start;
- try{
- let profile,group,log,history=[],backend=false,err='';
- if(worker){
-  try{
-   const direct=await json('?tag='+enc(tag),ctrl.signal,worker);
-   if(direct.profile.tag!==tag)throw Error();
-   profile=direct.profile;group=direct.group;log=direct.log;backend=true;
-  }catch{err='Özel bağlantı yanıt vermedi. Açık kaynağa geçildi.'}
- }
- if(!profile){
-  const [search,h]=await Promise.all([get('player/search?query='+enc(tag)),get(path+'/ranked/history').catch(()=>null)]);
-  profile=search.items?.find(r=>r.tag===tag);
-  const entry=h?.items?.find(i=>Number(i.seasonId)>=start-43200&&Number(i.seasonId)<start+604800);
-  if(entry&&!profile)profile={...entry,leagueTier:entry.league};
-  if(!profile)throw Error('Bu etiket veri kaynağında bulunamadı. Etiketi veya oyuncunun kayıt durumunu kontrol et.');
-  if(!h)err='Grup sorgusu yanıt vermedi.';
-  if(entry?.leagueGroupId){
-   [group,log]=await Promise.all([get('ranked/'+enc(entry.seasonId)+'/groups/'+enc(entry.leagueGroupId)).catch(()=>null),get(path+'/ranked/'+enc(entry.seasonId)+'/battlelog').catch(()=>null)]);
-   if(!group)err='Grup listesi şu anda alınamadı.';
-  }
- }
- if(id!==serial)return;
- let tier=(group?.league?.id||profile.leagueTier?.id||105000000)-105000000;
- if(tier<0||tier>36)tier=0;
- let rows,league,events=[],kind,groupId;
- if(group?.members?.some(m=>(m.tag??m.playerTag)===tag)&&tier>0&&tier<36){
-  kind='group';groupId=group.leagueGroupId;rows=members(group.members);league=rules(tier,rows.length);
-  if(group.maxBattles>0&&group.maxBattles<=56)league.max=group.maxBattles;
-  if(same&&s.groupId===groupId&&s.kind==='group'&&rows.length===s.rows.length&&rows.every((r,i)=>['tag','cups','a','d','stars'].every(k=>r[k]===s.rows[i][k]))) rows=s.rows;
-  else calc(rows,league);
-  events=battleEvents(log,profile);
- }else{
-  if(same&&s.kind==='group'&&auto)throw Error('Grup listesine ulaşılamadı. Son başarılı veri korunuyor.');
-  kind='global';league=rules(tier);
-  const [general,past]=await Promise.all([tier?get('leaderboard/league/'+(105000000+tier)).catch(()=>null):null,same&&s.history?.length?s.history:get(path+'/league/history').then(p=>p.items).catch(()=>[])]);
-  if(id!==serial)return;
-  if(!general&&tier&&same&&s.rows.length&&auto)throw Error('Lig sıralaması yenilenemedi. Son veri korunuyor.');
-  rows=(general?.items||[]).map(m=>({rank:m.rank,tag:m.tag,name:m.name,clan:m.clan?.name,th:m.townhall_level,cups:m.trophies}));
-  history=past||[];
-  if(tier&&!general)err='Lig geneli alınamadı.';
- }
- if(id!==serial)return;
- const carry=same&&kind===s.kind&&s.groupId===groupId&&tier===s.tier;
- if(!auto||!carry)reset();
- if(carry){
-  const delta=changes(s.rows,rows,kind==='global');
-  if(delta.length)toast(delta.length+' oyuncunun verisi değişti');
-  events=[...delta,...events,...s.events.filter(e=>e.change)].sort((a,b)=>b.stamp-a.stamp).slice(0,400)
- }
- s={kind,tier,profile,rows,league,events,history,groupId,backend,week:start,checked:Date.now(),err};
- if(!auto){$('#tag').value=tag.slice(1);save('last',tag);setHash(tag)}
- note('');render();schedule();
- }catch(e){
- if(id!==serial)return;
- const msg=e.name==='AbortError'?'Bağlantı zaman aşımına uğradı.':e instanceof TypeError?'Veri kaynağına erişilemiyor. Bağlantını kontrol et.':e.message;
- if(auto){s.err=msg;stamp()}else note(tag+' · '+msg);
- schedule(Math.max(ttl,45))
- }finally{
- clearTimeout(wait);if(id===serial){busy=false;document.body.classList.remove('pending');$('#search').classList.remove('loading');$('#refresh').classList.remove('spin')}
- }
-}
-function setHash(tag){try{history.replaceState(null,'',location.pathname+(tag||''))}catch{}}
+
 function timeLeft(){
  const node=$('#countdown');if(!node)return;
  let left=Math.max(0,Math.floor(((s.week||week())+604800)-Date.now()/1000));
@@ -126,51 +149,85 @@ function timeLeft(){
  node.textContent=units.join(' ')
 }
 function stamp(){
- $('#stamp').innerHTML=s.kind==='demo'?'Örnek savaş sonuçları':s.kind==='manual'?'Elle girilen grup':(s.backend?'Supercell':'ClashKing')+' · '+esc(s.err||'')+(s.err?'<br>':'')+'Son kontrol '+clock(s.checked)+' · '+(ttl?ttl+' sn arayla':'Duraklatıldı')
+ $('#stamp').innerHTML=s.kind==='demo'?'Örnek savaş sonuçları':s.kind==='manual'?'Elle girilen grup':(s.backend&&s.source!=='clashking'?'Supercell':'ClashKing')+' · '+esc(s.err||'')+(s.err?'<br>':'')+'Son kontrol '+clock(s.checked)+' · '+(ttl?ttl+' sn arayla':'Duraklatıldı')
 }
 const zoneTitle={up:'Yükselme',stay:'Ligde kalma',down:'Düşme'};
 function render(){
- const l=s.league,p=s.profile,global=s.kind==='global',sample=s.kind==='demo',manual=s.kind==='manual';
+ const l=s.league,p=s.profile,landing=s.kind==='landing',empty=s.kind==='missing',sample=s.kind==='demo',manual=s.kind==='manual';
  const me=p&&s.rows.find(r=>r.tag===p.tag);
+ document.body.classList.toggle('landing',landing);
+ document.body.classList.toggle('missing',empty);
+ $('#intro').hidden=!landing;
+ $('#statusbox').hidden=!empty;
+ $('#overview').hidden=true;
+ $('#notice').innerHTML='';
  $('#summary').innerHTML=`<div class="league"><img src="badge.webp" alt=""><div><h2>${esc(l.title)} ${sample||manual?'<small class="sample">'+(sample?'Örnek grup':'Elle girildi')+'</small>':''}</h2>
- <div class="muted">${p?'<button data-action="favorite" aria-label="Favoriyi değiştir" class="fav '+(isFav(p.tag)?'marked':'')+'">'+icon('star',17)+'</button><b>'+esc(p.name)+'</b> '+esc(p.tag):icon('users',17)+' '+s.rows.length+' oyuncu'}${p?.townHallLevel?' · BB '+esc(p.townHallLevel):''}</div></div></div>
- ${l.max?'<div class="stat win">'+icon('chevrons-up',24)+'<div><small>Yükselme</small><b>'+(s.tier===36?'En üst lig':s.tier>=34||!global?'İlk '+l.up:'İlk %'+l.rate)+'</b></div></div><div class="stat battle">'+icon('swords',22)+'<div><small>'+(s.tier===36?'Günlük':'Haftalık')+' saldırı</small><b>'+l.max+' hak</b></div></div>':''}
+ <div class="muted">${p?'<button data-action="favorite" aria-label="Favoriyi değiştir" class="fav '+(isFav(p.tag)?'marked':'')+'">'+icon('star',17)+'</button><b>'+esc(p.name)+'</b> '+esc(p.tag):icon('users',17)+' '+(landing?'100 kişilik haftalık grup':s.rows.length+' oyuncu')}${p?.townHallLevel?' · BB '+esc(p.townHallLevel):''}</div></div></div>
+ ${l.max?'<div class="stat win">'+icon('chevrons-up',24)+'<div><small>Yükselme</small><b>'+(s.tier===36?'En üst lig':s.tier>=34||!empty?'İlk '+l.up:'İlk %'+l.rate)+'</b></div></div><div class="stat battle">'+icon('swords',22)+'<div><small>'+(s.tier===36?'Günlük':'Haftalık')+' saldırı</small><b>'+l.max+' hak</b></div></div>':''}
  ${s.tier&&s.tier!==36?'<div class="stat remaining">'+icon('clock-3',22)+'<div><small>Haftanın bitimine</small><b id="countdown"></b></div></div>':''}`;
  timeLeft();
- $('#notice').innerHTML=global?`<div class="notice">${icon('info')}<div><strong>${!s.tier?'Aktif lig kaydı yok.':s.tier===36?'En üst ligde haftalık terfi yok.':'Bu haftanın grup listesi kaynaktan gelmedi.'}</strong> ${s.tier?'Aşağıdaki liste lig genelini gösterir. Grup yüzdesi hesaplanamaz.':''}</div>${s.tier&&s.tier<36?'<button data-action="import">Grup gir</button>':''}<button data-action="past">Geçmiş</button></div>`:me?`<button class="notice mypos" data-action="me"><b>${me.rank}. sıradasın</b> · ${me.cups} kupa · Yükselme şansı ${percent(me.chance)} ${icon('chevron-right')}</button>`:'';
- $('#tabletitle').textContent=global?'Lig Geneli':'Lig Sıralaması';$('#tabs button+button').innerHTML=icon('activity')+(global?'Lig Hareketleri':'Savaş Akışı');$('#feedtitle').textContent=global?'Lig Hareketleri':'Savaş Akışı';
+ if(landing)return;
+ if(empty){
+  const n=!s.tier?'Aktif lig kaydı yok.':errorFor(s.reason),hint=s.issue?errorFor(s.issue):'';
+  $('#statusbox').innerHTML=`<div class="stateicon">${icon('users',24)}</div><div><h2>${s.tier===36?'Efsane I':s.tier?'Haftalık grup bekleniyor':'Turnuva bulunamadı'}</h2><p>${esc(n)} ${esc(hint)}</p><small>${s.backend&&s.source!=='clashking'?'Supercell':'ClashKing'} · Son kontrol ${clock(s.checked)}${ttl?' · '+ttl+' sn arayla':''}</small></div><div class="btnrow"><button class="soft" data-action="refresh">${icon('refresh-cw',16)} Yenile</button>${s.tier===36?'':'<button class="soft" data-action="import">Grup gir</button>'}</div>`;
+  return
+ }
+ if(me){
+  $('#notice').innerHTML=`<button class="notice mypos" data-action="me"><b>${me.rank}. sıra</b> · ${fmt(me.cups)} kupa · Yükselme şansı ${percent(me.chance)} ${icon('chevron-right')}</button>`
+ }
+ if(s.kind==='group'&&!l.trends)note('Grup veya savaş sayıları eksik. Yetersiz veriden tahmin üretilmedi.');
+ if(l.trends){
+  $('#overview').hidden=false;
+  const used=s.rows.reduce((a,r)=>a+r.a,0),available=s.rows.length*l.max;
+  $('#overview').innerHTML=`<div><small>Güncel yükselme sınırı</small><strong>${fmt(s.rows[l.up-1].cups)} kupa</strong></div><div><small>Tahmini kapanış sınırı</small><strong>${fmt(l.trends.median)} kupa</strong></div><div><small>Kullanılan saldırılar</small><strong>${fmt(used)} / ${fmt(available)}</strong></div><button class="soft" data-action="insights">${icon('chart-column')} Grup analizi</button>`
+ }
+ $('#tabletitle').textContent='Grup Sıralaması';$('#feedtitle').textContent='Savaş Akışı';
  $('#refresh').hidden=sample||manual;$('#refresh').classList.remove('spin');$('#filtertext').textContent=({all:'Tümü',fav:'Favoriler',...zoneTitle})[filter];
  table();feed();stamp()
 }
+function insights(){
+ const l=s.league,n=s.rows.length,att=s.rows.reduce((a,r)=>a+r.a,0),def=s.rows.reduce((a,r)=>a+r.d,0);
+ const next=s.rows[l.up],last=s.rows[l.up-1];
+ const best=[...s.rows].sort((a,b)=>b.chance-a.chance).slice(0,5);
+ modal('Grup analizi',`<p>${esc(l.title)} · ${n} oyuncu ${s.groupId?' · '+esc(s.groupId):''}</p>
+ ${metrics([['Kalan saldırı',fmt(n*l.max-att)],['Kalan savunma',fmt(n*l.max-def)],['Tahmini sınır',fmt(l.trends.median)+' kupa'],['Orta %80 aralığı',fmt(l.trends.floor)+'–'+fmt(l.trends.high)]])}
+ <p>${next?'Yükselme sınırındaki '+esc(last.name)+' ile hemen arkasındaki '+esc(next.name)+' arasında '+fmt(last.cups-next.cups)+' kupa var.':''}</p>
+ <h3>En yüksek yükselme ihtimalleri</h3>${best.map(r=>'<button class="wide" data-row="'+s.rows.indexOf(r)+'"><span>'+r.rank+'. '+esc(r.name)+'</span><b>'+percent(r.chance)+'</b></button>').join('')}
+ <p>2.400 denemenin ortadaki %80’inde son yükselme sınırı bu aralıkta kaldı. Tahminler kalan hakların tamamının kullanılacağını varsayar.</p>`)
+}
+function metrics(items){return '<div class="details">'+items.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'}
+function feed(){
+ const events=s.events.filter(e=>feedFilter==='all'||e.type===feedFilter||e.type==='both');
+ $('#feedtabs').innerHTML=Object.entries({all:'Tümü',atk:'Saldırı',def:'Savunma'}).map(([k,t])=>`<button data-feed="${k}" class="${feedFilter===k?'sel':''}">${t}</button>`).join('');
+ $('#feed').innerHTML=events.slice(0,limit).map(e=>{
+  const i=s.rows.findIndex(r=>r.tag===e.tag);
+  return i>=0?'<button class="eventLink" data-row="'+i+'">'+eventHTML(e)+'</button>':eventHTML(e)
+ }).join('')+(events.length>limit?'<button class="wide" data-action="more">Daha fazla göster</button>':'')+(!events.length?'<div class="empty">'+icon('activity',32)+'<p>'+(s.kind==='manual'?'Bu tabloda savaş kaydı bulunmuyor.':'Henüz bu filtreyle eşleşen bir sonuç yok.')+'</p></div>':'')
+}
+
 function table(){
- const global=s.kind==='global',cols=global?[['rank','Sıra'],['name','Oyuncu'],['th','BB'],['cups','Kupa']]:[['rank','Sıra'],['name','Oyuncu'],['cups','Kupa'],['a','Saldırı'],['chance','Yükselme']];
+ const cols=[['rank','Sıra'],['name','Oyuncu'],['cups','Kupa'],['a','Saldırı'],['chance','Yükselme']];
  let list=s.rows.filter(r=>(filter==='all'||filter===r.zone||filter==='fav'&&isFav(r.tag))&&(!term||(r.name+' '+r.tag).toLocaleLowerCase('tr').includes(term)||(r.name+' '+r.tag).toLowerCase().includes(term)));
  list.sort((a,b)=>dir*(sort==='name'?a.name.localeCompare(b.name,'tr'):a[sort]-b[sort]));
  const max=Math.max(0,Math.ceil(list.length/12)-1);page=Math.max(0,Math.min(page,max));
  const drawn=list.slice(page*12,page*12+12);
- $('#ranking').className=global?'general':'';
+ $('#ranking').className='';
  $('#ranking').innerHTML='<div class="row thead">'+cols.map(([k,t])=>`<button data-sort="${k}" class="${sort===k?'sorted':''}">${t}${icon(sort===k?dir>0?'chevron-up':'chevron-down':'arrow-up-down',13)}</button>`).join('')+'</div>'+drawn.map((r,i)=>{
  const rank=+r.rank,c=r.chance,idx=s.rows.indexOf(r),m=r.tag===s.profile?.tag;
- let line=!global&&sort==='rank'&&dir===1&&!term&&filter==='all'&&idx===s.league.up?'<div class="cut">'+icon('chevrons-up',15)+' Yükselme sınırı</div>':'';
+ let line=sort==='rank'&&dir===1&&!term&&filter==='all'&&idx===s.league.up?'<div class="cut">'+icon('chevrons-up',15)+' Yükselme sınırı</div>':'';
  return line+`<button class="row entry ${m?'mine':''}" data-row="${idx}">
  <span class="place"><b class="rank r${rank}">${rank}</b></span><span class="identity"><span class="crest c${idx%7}">${icon(idx%3===0?'crown':idx%3===1?'zap':'swords',17)}</span><span><b dir="auto">${esc(r.name)}</b><small>${esc(r.clan||r.tag)}</small></span></span>
- ${global?'<span>'+esc(r.th||'—')+'</span>':''}
+
  <span class="score">${icon('trophy',16)}${fmt(r.cups)}</span>
- ${global?'':`<span class="attacks">${r.a}<small>/${s.league.max}</small></span><span class="chance ${c>=65?'good':c>=20?'mid':'low'}"><span>${percent(c)}</span><span class="bar"><i style="width:${c||0}%"></i></span></span>`}
+ <span class="attacks">${r.a??"—"}<small>/${s.league.max}</small></span><span class="chance ${c>=65?'good':c>=20?'mid':'low'}"><span>${percent(c)}</span><span class="bar"><i style="width:${c||0}%"></i></span></span>
  </button>`
  }).join('')+(drawn.length?'':'<p class="empty">Bu listede oyuncu bulunamadı.</p>');
  $('#pages').innerHTML=`<span>${list.length?page*12+1:0}–${page*12+drawn.length} / ${list.length} oyuncu</span><div><button class="iconbtn" data-action="prev" aria-label="Önceki sayfa" ${page?'':'disabled'}>${icon('chevron-left')}</button> ${page+1} / ${max+1} <button class="iconbtn" data-action="next" aria-label="Sonraki sayfa" ${page>=max?'disabled':''}>${icon('chevron-right')}</button></div>`
 }
 function eventHTML(e){
  const def=e.type==='def',move=e.type==='move',stars=Number.isInteger(e.stars)?[0,1,2].map(i=>'<i class="'+(i<e.stars?'lit':'')+'">'+icon('star',14)+'</i>').join(''):'';
- return `<div class="event"><span class="eventicon ${e.type}">${icon(move?'chart-no-axes-combined':def?'shield':'swords',20)}</span><div><b dir="auto">${esc(e.player)}</b><small>${esc(e.change||((def?'Savunma':'Saldırı')+(e.opp?' · '+e.opp:'')))}</small></div><div class="result"><span>${stars}${e.dmg!=null?' %'+esc(e.dmg):''}</span><small>${esc(e.time)}</small></div><b class="gain ${e.gain<0?'loss':''}">${e.gain!=null&&e.gain!==0?(e.gain>0?'+':'')+esc(e.gain)+icon('trophy',14):'—'}</b></div>`
+ return `<div class="event"><span class="eventicon ${e.type}">${icon(move?'chart-no-axes-combined':def?'shield':'swords',20)}</span><div><b dir="auto">${esc(e.player)}</b><small>${esc(e.change||((def?'Savunma':'Saldırı')+(e.opp?' · '+e.opp:'')))}</small></div><div class="result"><span>${stars}${e.dmg!=null?' %'+esc(e.dmg):''}</span><small>${esc(e.time)}</small></div><b class="gain ${e.gain<0?'loss':''}">${e.gain!=null?(e.gain>0?'+':'')+esc(e.gain)+icon('trophy',14):'—'}</b></div>`
 }
-function feed(){
- const global=s.kind==='global',events=s.events.filter(e=>feedFilter==='all'||e.type===feedFilter||e.type==='both');
- $('#feedtabs').innerHTML=!global?Object.entries({all:'Tümü',atk:'Saldırı',def:'Savunma'}).map(([k,t])=>`<button data-feed="${k}" class="${feedFilter===k?'sel':''}">${t}</button>`).join(''):'';
- $('#feed').innerHTML=events.slice(0,limit).map(eventHTML).join('')+(events.length>limit?'<button class="wide" data-action="more">Daha fazla göster</button>':'')+(!events.length?'<div class="empty">'+icon('activity',32)+'<p>'+(global?'Yeni kupa ve sıra değişiklikleri burada görünecek.':s.kind==='manual'?'Bu tabloda savaş kaydı bulunmuyor.':'Bu filtrede henüz savaş sonucu yok.')+'</p></div>':'')+(global&&s.history?.length?'<h3 class="sub">Geçmiş sezonlar</h3>'+pastRows(s.history.slice(0,4)):'')
-}
-function pastRows(rows){return rows.map(x=>'<div class="past"><span>'+esc(x.season||x.seasonId)+'</span><b>'+(x.rank?'#'+fmt(x.rank):x.placement?x.placement+'.':'—')+'</b><span class="score">'+icon('trophy',16)+fmt(x.trophies??x.leagueTrophies??0)+'</span></div>').join('')}
 
 const isFav=t=>favorites.some(r=>r.tag===t);
 function modal(title,content){
@@ -184,21 +241,74 @@ function toggleFav(p){
  save('favs',favorites);toast(old?'Favorilerden çıkarıldı':'Favorilere eklendi');render()
 }
 function detail(r){
- const real=valid(r.tag),group=s.kind!=='global';
- let items=group?[['Grup sırası',r.rank+' / '+s.rows.length],['Yüzdelik dilim','İlk '+percent(r.top)],['Kupa',fmt(r.cups)],['Sınırla fark',r.delta==null?'—':(r.delta>0?'+':'')+r.delta],['Saldırı',r.a+' / '+s.league.max],['Savunma',r.d+' / '+s.league.max],['Kalan saldırı',Math.max(0,s.league.max-r.a)],['Toplam saldırı yıldızı',esc(r.stars??'—')],['Yükselme ihtimali',percent(r.chance)],['Düşme ihtimali',percent(r.risk)],['Ligde kalma',r.chance==null?'—':percent(Math.max(0,100-r.chance-r.risk))],['Tahmini son kupa',r.expected??'—']]:[['Lig geneli',r.rank+'.'],['Kupa',fmt(r.cups)],['Belediye binası',r.th||'—'],['Klan',esc(r.clan||'—')]];
- modal(r.name,`<p>${esc(r.tag)} · ${esc(s.league.title)}${s.kind==='demo'?' · Örnek grup':''}</p><div class="details">${items.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')}</div>
- ${group?'<p>Oranlar 2.400 olası sonuç üzerinden hesaplanır. Eksik veya tutarsız kayıtlarda tahmin gösterilmez.</p>':''}
- ${real?'<div class="btnrow"><button class="gold" data-load="'+esc(r.tag)+'">Ligini aç</button><button class="soft" data-save="'+esc(r.tag)+'">'+icon('star')+(isFav(r.tag)?'Favoriden çıkar':'Favoriye ekle')+'</button></div>':''}<div id="personal"></div>`);
- if(s.kind==='group'&&real&&!s.backend){
- const box=$('#personal');box.innerHTML='<p>Savaş kayıtları alınıyor…</p>';
- json('player/'+enc(r.tag)+'/ranked/'+s.week+'/battlelog',AbortSignal.timeout(10000)).then(log=>{box.innerHTML=battleEvents(log,r).map(eventHTML).join('')||'<p>Bireysel savaş kaydı yok.</p>'}).catch(()=>box.innerHTML='<p>Savaş ayrıntıları alınamadı.</p>')
- }else if(group)$('#personal').innerHTML=s.events.filter(e=>e.tag===r.tag).map(eventHTML).join('')
+ if(!r)return;
+ memberCtrl?.abort();
+ modal(r.name,'<div id="person"></div>');
+ memberSelected=r;view='atk';selectedLog=null;logError='';
+ readMember(r)
 }
+async function readMember(r,force=false){
+ memberCtrl?.abort();const ctrl=memberCtrl=new AbortController(),state=s;
+ const deadline=setTimeout(()=>ctrl.abort(),15500);
+ try{
+  lastUpdate=Date.now();logError='';
+  if(state.kind==='group'){
+   if(!force&&r.tag===state.profile.tag&&state.log)selectedLog=battleEvents(state.log,r);
+   else{
+    paintMember();
+    const log=await groupAPI.log(r,state,ctrl.signal,force);
+    if(memberCtrl!==ctrl||memberSelected?.tag!==r.tag)return;
+    selectedLog=battleEvents(log,r)
+   }
+  }else{
+   selectedLog=state.events.filter(e=>e.tag===r.tag);
+   if(state.kind==='manual'&&state.manualLogs?.[r.tag])selectedLog=battleEvents(state.manualLogs[r.tag],r);
+  }
+ }catch(e){
+  if(memberCtrl!==ctrl)return;
+  logError=errorFor(ctrl.signal.aborted?'timeout':e.message)
+ }finally{
+  clearTimeout(deadline);
+  if(memberCtrl===ctrl&&memberSelected?.tag===r.tag)paintMember()
+ }
+}
+function paintMember(){
+ const el=$('#person'),r=memberSelected;if(!el||!r)return;
+ const real=valid(r.tag),max=s.league.max,hasCounts=r.a!=null&&r.d!=null;
+ const tabs=[['atk','Saldırılar',r.a],['def','Savunmalar',r.d],['analysis','Analiz',null]];
+ const oldScroll=$('#dialog').scrollTop;
+ el.innerHTML=`<div class="profileline"><span>${esc(r.tag)} · ${esc(s.league.title)}${s.kind==='demo'?' · Örnek':''}</span>${real?'<button class="iconbtn '+(isFav(r.tag)?'marked':'')+'" data-save="'+esc(r.tag)+'" aria-label="Favoriyi değiştir">'+icon('star',17)+'</button>':''}</div>
+ <div class="quick"><span><small>Sıra</small><b>${r.rank} / ${s.rows.length}</b></span><span><small>Kupa</small><b>${fmt(r.cups)}</b></span><span><small>Yükselme</small><b class="good">${percent(r.chance)}</b></span></div>
+ <div class="switches">${tabs.map(([k,title,n])=>`<button class="${view===k?'sel':''}" data-view="${k}">${title}${n==null?'':' ('+n+')'}</button>`).join('')}</div><div id="journal"></div>`;
+ const box=$('#journal');
+ if(view==='analysis'){
+  const need=r.delta==null?null:Math.max(0,1-r.delta);
+  box.innerHTML=metrics([['Yüzdelik dilim','İlk '+percent(r.top)],['Tahmini sıra',r.expectedRank?r.expectedRank+'.':'—'],['Tahmini son kupa',r.expected??'—'],['Birincilik şansı',percent(r.first)],['Ligde kalma',r.chance==null?'—':percent(Math.max(0,100-r.chance-r.risk))],['Düşme ihtimali',percent(r.risk)],['Kalan saldırı',hasCounts?max-r.a:'—'],['Kalan savunma',hasCounts?max-r.d:'—'],['Sınırla fark',r.delta==null?'—':(r.delta>0?'+':'')+r.delta],['En yüksek olası kupa',hasCounts?r.cups+(2*max-r.a-r.d)*40:'—']])+
+   (need!=null?'<p>'+(need?'Bugünkü yükselme sınırını geçmek için '+need+' kupa daha gerekiyor.':'Şu an yükselme sınırının üzerinde.')+' Sınır diğer oyuncuların sonuçlarıyla değişir.</p>':'')+
+   '<p>Yüzdeler 2.400 simülasyondan elde edilen tahminlerdir. Eksik veride hesap yapılmaz.</p>';
+ }else{
+  const atk=view==='atk',events=(selectedLog||[]).filter(e=>e.type===view),matches=events.filter(e=>!e.auto),recordCount=atk?r.a:r.d;
+  const mean=k=>{const vals=matches.map(e=>e[k]).filter(Number.isFinite);return vals.length?fmt(+(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2)):'—'};
+  const rated=matches.filter(e=>Number.isFinite(e.stars)),triples=rated.filter(e=>e.stars===3).length;
+  const gains=events.filter(e=>Number.isFinite(e.gain)),points=gains.reduce((sum,e)=>sum+e.gain,0);
+  const msg=logError||(!selectedLog?'Savaşlar sorgulanıyor…':s.kind==='manual'&&!events.length?'Elle girilen sayılarda tekil savaş kayıtları yok.':!events.length?(recordCount===0?'Henüz bu türde bir savaş yok.':'Kaynak bu savaşların ayrıntısını göndermedi.'):'');
+  box.innerHTML=(events.length?metrics([[atk?'Ortalama yıldız':'Verilen yıldız ort.',mean('stars')],[atk?'Ortalama yıkım':'Alınan yıkım',mean('dmg')==='—'?'—':'%'+mean('dmg')],[atk?'Üç yıldız oranı':'Üç yıldız engelleme',rated.length?percent((atk?triples:rated.length-triples)*100/rated.length):'—'],['Kayıtlardaki kupa',gains.length?fmt(points):'—']]):'')+
+   (msg?'<p class="logMsg">'+esc(msg)+'</p>':'')+
+   (events.length&&recordCount!=null&&recordCount!==events.length?'<p class="logMsg">'+recordCount+' savaşın '+events.length+' kaydı mevcut. Ortalamalar görünen kayıtlara aittir.</p>':'')+
+   events.map(e=>eventHTML({...e,player:e.auto?'Otomatik savunma':e.opp||e.oppTag||'Rakip bilgisi yok',opp:null,change:(e.oppTag||'')+(e.duration?' · '+e.duration+' sn':'')||undefined})).join('')+
+   (s.kind==='group'?'<button class="wide" data-action="reloadLog">'+icon('refresh-cw',16)+' Savaşları yenile</button>':'')
+ }
+ $('#dialog').scrollTop=oldScroll
+}
+
+
 function applyImport(){
  try{
- let raw=$('#raw').value.trim(),tier=Number($('#tier').value),rows;
+ let raw=$('#raw').value.trim(),tier=Number($('#tier').value),rows,manualLogs=Object.create(null);
  if(raw.startsWith('{')||raw.startsWith('[')){
-  const j=JSON.parse(raw);rows=members(j.members||j);
+  const j=JSON.parse(raw),data=j.group?.members||j.members||j;rows=members(data);
+  for(const m of data)if(m.attacks||m.defenses||m.attackLogs||m.defenseLogs)manualLogs[m.tag||m.playerTag]={attacks:m.attacks||m.attackLogs,defenses:m.defenses||m.defenseLogs};
+  if(j.log?.tag)manualLogs[j.log.tag]=j.log;
  }else{
   rows=raw.split(/\n/).filter(x=>x.trim()).map((line,i)=>{
    const [id,c,a,d]=line.split(/[,;\t]/).map(t=>t.trim());
@@ -212,56 +322,55 @@ function applyImport(){
  if(tier>=34)league.up=Math.min(rows.length,tier===35?3:5);
  if(league.up+league.down>rows.length)league.down=0;
  if(rows.some(r=>r.a>league.max||r.d>league.max||r.cups>40*(r.a+r.d)))throw Error();
- ++serial;clearTimeout(timer);busy=false;document.body.classList.remove('pending');$('#search').classList.remove('loading');reset();note('');s={kind:'manual',tier,league,rows:calc(rows,league),events:[]};render();$('#dialog').close();
+ cancel();reset();note('');s={kind:'manual',tier,league,rows:calc(rows,league),events:[],manualLogs};render();$('#dialog').close();
  if(rows.length<100)note('Hesap yalnızca girdiğin '+rows.length+' oyuncuyu kapsıyor. Eksik rakipler yüzdeleri değiştirir.');
  }catch{$('#importerr').textContent='Satırları kontrol et. Her satırda isim, kupa, kullanılan saldırı ve savunma sayısı olmalı. Kupa toplamı savaş başına 40’ı aşamaz.'}
 }
 const actions={
  close:()=>$('#dialog').close(),
- home:()=>{setHash('');save('last','');demo();scrollTo(0,0)},
+ home:()=>{home();scrollTo(0,0)},insights,reloadLog:()=>readMember(memberSelected,true),where:()=>modal('Oyuncu etiketi nerede?', '<p>Clash of Clans’ta sol üstteki profil resmine dokun. Oyuncu adının altındaki # ile başlayan etiketi kopyala. Buradaki arama alanına yapıştırdığında grubun otomatik aranır.</p><button class="gold wide" data-action="focusField">Etiket gir</button>'),focusField:()=>{$('#dialog').close();actions.top()},
  top:()=>{scrollTo({top:0,behavior:'smooth'});$('#tag').focus({preventScroll:true})},
  me:()=>detail(s.rows.find(r=>r.tag===s.profile.tag)),
  favorite:()=>toggleFav(s.profile),
  favs:()=>modal('Favorilerim',favorites.map(p=>`<div class="saved"><button data-load="${esc(p.tag)}">${esc(p.name)}<small>${esc(p.tag)}</small></button><button class="iconbtn marked" data-remove="${esc(p.tag)}" aria-label="Favoriden çıkar">${icon('star')}</button></div>`).join('')||'<p>Henüz favori oyuncun yok. Bir oyuncu aradıktan sonra adının yanındaki yıldıza dokun.</p>'),
  find:()=>{const b=$('#findbar');b.hidden=!b.hidden;if(b.hidden){term='';$('#find').value='';table()}else $('#find').focus()},
- filter:()=>modal('Sıralamayı filtrele',Object.entries({all:'Tümü',...(s.kind!=='global'?zoneTitle:{}),...(s.profile?{fav:'Favoriler'}:{})}).map(([k,t])=>`<button class="wide" data-filter="${k}">${t}${filter===k?icon('check'):''}</button>`).join('')),
+ filter:()=>modal('Sıralamayı filtrele',Object.entries({all:'Tümü',...zoneTitle,...(s.profile?{fav:'Favoriler'}:{})}).map(([k,t])=>`<button class="wide" data-filter="${k}">${t}${filter===k?icon('check'):''}</button>`).join('')),
  prev:()=>{page--;table();$('.board').scrollIntoView({block:'start'})},
  next:()=>{page++;table();$('.board').scrollIntoView({block:'start'})},
  more:()=>{limit+=20;feed()},
  refresh:()=>{if(!busy&&s.profile)load(s.profile.tag,true)},
  stand:()=>{$('#dashboard').className='';$('#tabs button').className='active';$('#tabs button+button').className=''},
  events:()=>{$('#dashboard').className='showfeed';$('#tabs button').className='';$('#tabs button+button').className='active'},
- past:()=>modal('Kayıtlı sezonlar',pastRows(s.history)||'<p>Kaynakta geçmiş sezon kaydı bulunamadı.</p>'),
- help:()=>modal('Lig takibi nasıl çalışır?',`<p>Clash of Clans profilindeki # ile başlayan etiketi veya oyuncu bağlantısını gir. Aradığın son etiket ve favorilerin bu cihazda saklanır.</p>
- <h3>Grup ve lig geneli</h3><p>Grup listesi gelirse oyuncuya dokunarak kalan hakları, yüzdelik dilimi ve tahminleri görebilirsin. Grup bulunamazsa kaynağın lig genelindeki en fazla 500 kaydı gösterilir. Bu liste haftalık gruba ait değildir.</p>
+ help:()=>modal('Lig takibi nasıl çalışır?',`<p>Clash of Clans profilindeki # ile başlayan etiketi veya oyuncu bağlantısını yapıştır. Site her açılışta boş başlar. Favorilerin bu cihazda kalır.</p>
+ <h3>Haftalık grup</h3><p>Oyuncunun aktif grubu sezon, lig ve etiket üzerinden doğrulanır. Grup üyesine dokunarak o oyuncunun saldırı ve savunma kayıtlarını incele. Efsane I genel sıralaması gösterilmez.</p>
  <h3>Savaş akışı</h3><p>Sayfa açıkken iki kontrol arasında değişen saldırı, savunma, kupa ve sıralar gösterilir. Değişim saati tespit anıdır. Ayrıntılı savaşlarda kaynağın bildirdiği saat kullanılır. Sonuçlar gecikebilir veya toplu gelebilir. Devam eden saldırı bilgisi sunulmaz.</p>
  <h3>Yüzde hesabı</h3><p>İlk yüzde, sıranın grup büyüklüğüne oranıdır. Lig kurallarına ve grup büyüklüğüne göre yükselme ve düşme sınırları yuvarlanır. Eşit kupada kaynağın sırası esas alınır.</p>
  <p>2.400 simülasyonda tüm kalan hakların kullanılacağı varsayılır. Grup yıldız ortalaması ve oyuncunun kupa performansı kullanılır. Yıldız yoksa başlangıç ortalaması saldırıda 31, savunmada 9 kupadır. Her savaşta 0–40 kupa modellenir. Eşit tahminlerde sıra kura ile belirlenir. Yüzdeler resmî sonuç veya garanti değildir.</p><button class="wide" data-action="import">Kendi grup listemi gir</button><button class="wide" data-action="sample">Örnek grubu incele</button>`),
- sample:()=>{$('#dialog').close();actions.home()},
- settings:()=>modal('Takip ayarları',`<label>Kontrol aralığı<select id="interval">${[10,15,30,60,0].map(t=>'<option value="'+t+'" '+(ttl===t?'selected':'')+'>'+(t?t+' saniye':'Sadece elle yenile')+'</option>').join('')}</select></label><p>Kontroller yalnızca sayfa görünürken çalışır. Veri kaynağı daha seyrek güncellenebilir.</p><button class="gold wide" data-action="saveSettings">Kaydet</button><button class="wide" data-action="import">Grup listesini içe aktar</button><details><summary>Supercell sunucu bağlantısı</summary><p>Varsayılan kaynak ClashKing. Kendi sunucunu kurduysan HTTPS adresini gir. Etiket bu sunucuya gönderilir. Buraya API anahtarı girme.</p><input id="worker" type="url" value="${esc(worker)}" placeholder="https://…workers.dev"><a href="https://github.com/goko1433/Clash/blob/main/server/SETUP.md" target="_blank" rel="noopener">Sunucu kurulumu</a></details>`),
- saveSettings:()=>{
-  const v=$('#worker').value.trim();
-  if(v&&!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\/?$/i.test(v)){toast('Yalnızca HTTPS sunucu adresini gir.');return}
-  worker=v;ttl=Number($('#interval').value);save('worker',v);save('ttl',ttl);$('#dialog').close();if(s.profile)load(s.profile.tag);toast('Takip ayarları kaydedildi')
- },
+ sample:()=>{$('#dialog').close();demo()},
+ settings:()=>modal('Takip ayarları',`<label>Kontrol aralığı<select id="interval">${[10,15,30,60,0].map(t=>'<option value="'+t+'" '+(ttl===t?'selected':'')+'>'+(t?t+' saniye':'Sadece elle yenile')+'</option>').join('')}</select></label><p>Kontroller yalnızca sayfa görünürken çalışır. Veri kaynağı daha seyrek güncellenebilir.</p><button class="gold wide" data-action="saveSettings">Kaydet</button><button class="wide" data-action="import">Grup listesini içe aktar</button><details><summary>Veri bağlantısı</summary><p>Önce LigArena sunucusuyla Supercell grubu sorgulanır. Bağlantı hazır değilse ClashKing kayıtları kullanılır. Devam eden saldırılar gösterilemez.</p></details>`),
+ saveSettings:()=>{ttl=Number($('#interval').value);save('ttl',ttl);$('#dialog').close();if(s.profile)load(s.profile.tag,true);toast('Takip ayarları kaydedildi')},
  import:()=>modal('Grup listesini gir',`<label>Lig<select id="tier">${Array.from({length:35},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===(s.tier&&s.tier<36?s.tier:35)?'selected':'')+'>'+rules(i+1).title+'</option>').reverse().join('')}</select></label><p>Her satıra isim veya etiket, kupa, yapılan saldırı ve alınan savunma sayısını gir. Excel tablosu ya da grup JSON verisi de yapıştırabilirsin.</p><textarea id="raw" rows="6" placeholder="Kartal, 523, 14, 11&#10;Fırtına, 492, 12, 10"></textarea><label class="check"><input type="checkbox" id="partial"> Eksik listeyle hesapla</label><p id="importerr"></p><button class="gold wide" data-action="applyImport">Yüzdeleri hesapla</button>`),
  applyImport
 };
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.action)actions[d.action]();
+ if(d.view){view=d.view;paintMember();$('#dialog').scrollTop=0}
  if(d.row!=null)detail(s.rows[+d.row]);
  if(d.sort){dir=d.sort===sort?-dir:['rank','name'].includes(d.sort)?1:-1;sort=d.sort;page=0;table()}
  if(d.filter){filter=d.filter;page=0;$('#dialog').close();render()}
  if(d.feed){feedFilter=d.feed;limit=9;feed()}
  if(d.load){$('#dialog').close();load(d.load);scrollTo(0,0)}
- if(d.save){const r=s.rows.find(r=>r.tag===d.save);if(r)toggleFav(r);$('#dialog').close()}
+ if(d.save){const r=s.rows.find(r=>r.tag===d.save);if(r){toggleFav(r);paintMember()}}
  if(d.remove){toggleFav({tag:d.remove});actions.favs()}
 });
+$('#dialog').addEventListener('close',()=>{memberCtrl?.abort();memberSelected=null});
 $('#dialog').addEventListener('click',e=>{if(e.target===$('#dialog'))$('#dialog').close()});
 $('#find').oninput=e=>{term=e.target.value.toLocaleLowerCase('tr').trim();page=0;table()};
+$('#tag').addEventListener('paste',()=>pasted=true);
+$('#tag').addEventListener('input',inputChanged);
 $('#search').onsubmit=e=>{e.preventDefault();$('#tag').blur();load(normalize($('#tag').value))};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else if(s.profile&&ttl&&!busy)load(s.profile.tag,true)});
 setInterval(timeLeft,1000);
-function start(){const t=normalize(location.hash||read('last',''));demo();if(valid(t)){$('#tag').value=t.slice(1);load(t)}}
-window.addEventListener('hashchange',start);start();
+home();
+window.addEventListener('pageshow',e=>{if(e.persisted)home()});
