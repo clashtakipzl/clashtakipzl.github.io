@@ -70,7 +70,18 @@ const groupAPI=(()=>{
   if(res.leagueGroupId!==state.groupId||String(res.seasonId)!==String(state.season)||!Array.isArray(res.records))return [];
   return res.records.filter(x=>tags.includes(x.tag))
  }
- return {query,log,batch,tierOf,compatible,sameLog}
+ // Player logs and the group leaderboard can be cached at different times by the provider.
+ function matchSnapshot(previous=[],incoming=[],count){
+  if(!Number.isInteger(count)||count<=0)return [];
+  const trimLog=rows=>{
+   if(rows.length<=count)return rows;
+   if(!rows.every(e=>Number.isFinite(Date.parse(e.time))))return [];
+   return rows.slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(0,count)
+  };
+  const old=trimLog(previous),latest=trimLog(incoming);
+  return latest.length>=old.length?latest:old
+ }
+ return {query,log,batch,tierOf,compatible,sameLog,matchSnapshot}
 })();
 if(typeof module!=='undefined')module.exports=groupAPI;
 

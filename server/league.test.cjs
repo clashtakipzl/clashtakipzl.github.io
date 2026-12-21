@@ -46,3 +46,10 @@ test('partial week switches to separate estimates when all attack logs arrive',(
  assert(Math.abs(rows.reduce((sum,r)=>sum+r.chance,0)-300)<1e-6)
  assert(Math.abs(rows.reduce((sum,r)=>sum+r.expected,0)-120000)<=50)
 })
+test('delayed player history retains earlier attacks and excludes newer results until the group catches up',()=>{
+ const a={time:'2026-12-21T09:00Z'},b={time:'2026-12-21T10:00Z'},c={time:'2026-12-21T11:00Z'}
+ assert.deepEqual(api.matchSnapshot([a,b],[a],3),[a,b])
+ assert.deepEqual(api.matchSnapshot([],[c,b,a],2),[a,b])
+ assert.deepEqual(api.matchSnapshot([a,b],[c,b,a],3),[c,b,a])
+ assert.deepEqual(api.matchSnapshot([a,b],undefined,0),[])
+})

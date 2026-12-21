@@ -40,11 +40,9 @@ function beginCollection(carry,delta=[]){
  if(!collection)collection={attacks:new Map(),retry:new Map(),busy:false,sign:'',moves:[]};
  const c=collection;
  c.moves=[...delta,...c.moves].slice(0,180);
- const me=s.rows.find(r=>r.tag===s.profile.tag);
- if(s.log?.attacks&&s.log.attacks.length===me.a)c.attacks.set(me.tag,s.log.attacks);
  for(const r of s.rows){
-  if(r.a===0)c.attacks.set(r.tag,[]);
-  if(c.attacks.get(r.tag)?.length!==r.a)c.attacks.delete(r.tag)
+  const own=r.tag===s.profile.tag?s.log?.attacks:undefined;
+  c.attacks.set(r.tag,groupAPI.matchSnapshot(c.attacks.get(r.tag),own,r.a))
  }
  showCollection(c);if(!c.busy)collect(c)
 }
@@ -54,7 +52,8 @@ function showCollection(c){
  let covered=0,complete=true;
  for(const r of s.rows){
   const log=c.attacks.get(r.tag);
-  if(!log||log.length!==r.a){complete=false;continue}
+  if(!log||log.length!==r.a)complete=false;
+  if(!log?.length)continue;
   covered+=log.length;
   for(const e of battleEvents({attacks:log},r)){
    all.push(e);
@@ -64,7 +63,7 @@ function showCollection(c){
  }
  const total=s.rows.reduce((n,r)=>n+(r.a||0),0);
  for(const e of battleEvents(s.log,s.profile)){
-  if(e.type==='def'&&!c.attacks.has(e.oppTag))all.push(e)
+  if(e.type==='def'&&!all.some(x=>x.mirror&&x.tag===e.tag&&x.oppTag===e.oppTag&&x.stamp===e.stamp))all.push(e)
  }
  s.events=[...all,...c.moves.filter(e=>e.type==='move'||!complete)].sort((a,b)=>b.stamp-a.stamp);
  s.coverage=covered+' / '+total+' saldırı kaydı';
@@ -75,11 +74,11 @@ function showCollection(c){
  }else {feed();stamp()}
 }
 async function collect(c){
- if(c!==collection||c.busy||document.hidden||(!ttl&&c.started))return;
+ if(c!==collection||c.busy||document.hidden)return;
  clearTimeout(collectorTimer);
- const pending=s.rows.filter(r=>r.a>0&&!c.attacks.has(r.tag)&&(c.retry.get(r.tag)||0)<Date.now()).slice(0,5);
+ const pending=s.rows.filter(r=>r.a>0&&(c.attacks.get(r.tag)?.length||0)<r.a&&(c.retry.get(r.tag)||0)<Date.now()).slice(0,5);
  if(!pending.length)return;
- c.busy=true;c.started=true;
+ c.busy=true;
  const ctrl=c.ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),26000);
  try{
   const records=await groupAPI.batch(s,pending.map(r=>r.tag),ctrl.signal);
@@ -87,18 +86,13 @@ async function collect(c){
   for(const data of records){
    const r=s.rows.find(r=>r.tag===data.tag);
    if(!r||!Array.isArray(data.attacks))continue;
-   if(data.attacks.length===r.a)c.attacks.set(data.tag,data.attacks);
-   else if(data.attacks.length>r.a&&data.attacks.every(e=>Number.isFinite(Date.parse(e.time)))){
-    // The group snapshot can be older than the player log. Match the snapshot until the next poll.
-    const ordered=data.attacks.slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
-    c.attacks.set(data.tag,ordered.slice(0,r.a))
-   }
+   c.attacks.set(r.tag,groupAPI.matchSnapshot(c.attacks.get(r.tag),data.attacks,r.a))
   }
   showCollection(c)
  }catch{}finally{
   clearTimeout(timeout);c.busy=false;
   if(c===collection){
-   for(const r of pending)if(!c.attacks.has(r.tag))c.retry.set(r.tag,Date.now()+20000);
+   for(const r of pending)if((c.attacks.get(r.tag)?.length||0)<r.a)c.retry.set(r.tag,Date.now()+20000);
    collectorTimer=setTimeout(()=>collect(c),1800)
   }
  }
@@ -186,6 +180,7 @@ function members(list){
   cups:Number(r.leagueTrophies??0),stars:r.attackStars??r.attackStarCount,a:count(r,'attack'),d:count(r,'defense'),order:Number(r.placement)||i+1
  })).sort((a,b)=>b.cups-a.cups||a.order-b.order).map((r,i)=>({...r,rank:i+1}))
 }
+const eventClock=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 function battleEvents(log,p){
  const out=[];
  for(const [k,type] of [['attacks','atk'],['defenses','def']]){
@@ -194,7 +189,7 @@ function battleEvents(log,p){
    const date=typeof raw==='number'?raw*(raw<1e11?1000:1):Date.parse(String(raw||'').replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6'));
    const stamp=Number.isFinite(date)?date:0;
    out.push({type,player:p.name,tag:p.tag,opp:item.opponent?.name||item.opponentName,oppTag:item.opponent?.tag||item.opponentPlayerTag,stamp,
-    time:stamp?new Date(stamp).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Saat yok',
+    time:stamp?eventClock.format(stamp):'Saat yok',
     stars:item.stars,dmg:item.destructionPercentage,gain:item.trophies,auto:!!item.automatic,duration:item.duration});
   }
  }
@@ -361,7 +356,7 @@ function paintMember(){
   const need=r.delta==null?null:Math.max(0,1-r.delta);
   box.innerHTML=metrics([['Yüzdelik dilim','İlk '+percent(r.top)],['Tahmini sıra',r.expectedRank?r.expectedRank+'.':'—'],['Tahmini son kupa',r.expected??'—'],['Birincilik şansı',percent(r.first)],['Ligde kalma',r.chance==null?'—':percent(Math.max(0,100-r.chance-r.risk))],['Düşme ihtimali',percent(r.risk)],['Kalan saldırı',hasCounts?max-r.a:'—'],['Kalan savunma',hasCounts?max-r.d:'—'],['Sınırla fark',r.delta==null?'—':(r.delta>0?'+':'')+r.delta],['En yüksek olası kupa',hasCounts?r.cups+(2*max-r.a-r.d)*40:'—']])+
    (need!=null?'<p>'+(need?'Bugünkü yükselme sınırını geçmek için '+need+' kupa daha gerekiyor.':'Şu an yükselme sınırının üzerinde.')+' Sınır diğer oyuncuların sonuçlarıyla değişir.</p>':'')+
-   '<p>Yüzdeler 2.400 simülasyondan elde edilen tahminlerdir. Eksik veride hesap yapılmaz.</p>';
+   '<p>Yükselme ve düşme olasılıkları 2.400 denemeden hesaplanır. Tüm hakların kullanılacağı varsayılır. Savaş kayıtları yüklenirken toplam kupalarla ön tahmin gösterilir.</p>';
  }else{
   const atk=view==='atk',events=(selectedLog||[]).filter(e=>e.type===view),matches=events.filter(e=>!e.auto),recordCount=atk?r.a:r.d;
   const mean=k=>{const vals=matches.map(e=>e[k]).filter(Number.isFinite);return vals.length?fmt(+(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2)):'—'};
