@@ -1,0 +1,68 @@
+#scouting:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin:0 0 18px}
+#scouting button,.labhead,.labtitle,.labcaption,.copyrow,.loadout,.recipe-name,.openarm,.scout-player,.copyrow a{display:flex;align-items:center;gap:9px}
+#scouting button{background:linear-gradient(120deg,#242e42,#181f2d);padding:14px 12px;border-radius:14px;border:1px solid #36415a;text-align:left;min-width:0}
+#scouting button:hover,.worldrow:hover{background:#293650}
+#scouting button>svg:first-child,.labtitle svg,.scout-player svg:first-child,.worldrow strong,.warrow>svg{color:var(--gold)}
+#scouting button>svg:last-child{margin-left:auto;color:var(--muted)}
+#scouting small,.worldrow small,.warrow small,.rates span{display:block;color:#b1bcd1;font-size:.8rem}
+#scouting b{font-size:.94rem}
+#scouting b,#scouting small,.worldrow b,.worldrow small,.warrow b,.labcaption b{overflow-wrap:anywhere}
+#league-guide{margin-bottom:12px}
+.pick{display:flex;gap:5px;padding:4px;border-radius:13px;background:#0e131f;border:1px solid #252d3f;margin:10px 0;flex-wrap:wrap}
+.pick button{flex:1;min-height:38px;padding:5px 7px;border-radius:9px;font-weight:850;color:#b7c1d4;font-size:.92rem}
+.pick button[aria-pressed=true]{background:#3a3022;color:#ffcc60;box-shadow:inset 0 0 0 1px #705023}
+.pick button:hover{color:white}
+#elite{padding:18px;margin:12px 0}
+#scout{width:min(620px,96%);max-height:91dvh;overscroll-behavior:contain}
+.labhead{padding:12px 18px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:3;background:#161d2b}
+.labhead,.labcaption,.copyrow,.recipe-name{justify-content:space-between}
+.labhead h2{font-size:1.18rem;margin:0}
+#labbody{padding:12px 19px 20px}
+.labtitle{font-weight:900;font-size:1.05rem;margin:3px 0 12px}
+.labcaption{color:var(--gold)}
+.scout-player{justify-content:center;margin:12px 0;padding:12px 8px;border:1px solid #374359;background:#1f2839;border-radius:11px;font-size:.92rem}
+.labnote,.scout-empty{font-size:.85rem;line-height:1.55;color:#bac4da;margin:12px 0}
+.scout-empty,.scout-load{text-align:center;padding:30px 5px}
+.scout-load svg{vertical-align:middle;margin-right:9px;color:var(--gold)}
+.recipe{padding:15px;margin-top:11px;background:linear-gradient(130deg,#222c40,#1a2231);border-radius:15px;border:1px solid #33415b}
+.recipe-name h3{font-size:1.03rem;margin:0;flex:1;overflow-wrap:anywhere}
+.recipe-name>span{display:grid;place-items:center;min-width:29px;height:29px;border-radius:9px;color:#ffda78;background:#4e3b20;font-weight:950}
+.recipe-name>b{color:var(--green)}
+.loadout{flex-wrap:wrap;gap:5px;margin:12px 0}
+.loadout span{font-size:.78rem;padding:4px 7px;border-radius:6px;background:#131b29;color:#d0def8}
+.rates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.rates b{display:block;color:#fff;font-size:.99rem;font-variant-numeric:tabular-nums}
+.recipe details{font-size:.88rem;color:#ccd6ed;border-top:1px solid #344056;margin-top:12px;padding-bottom:9px}
+.recipe summary{font-weight:800;font-size:.89rem;margin:8px 0 0}
+.recipe h4{margin:8px 0 2px;color:white}
+.copyrow{margin-top:6px;gap:8px}
+.copyrow a,.copyrow button{min-width:0;flex:1;padding:7px;justify-content:center;min-height:43px;font-size:.87rem;border-radius:10px;text-decoration:none}
+.recipe input{width:100%;padding:9px;margin-top:8px;background:#090f18}
+.warrow,.worldrow,.dayline,.duelline{display:grid;grid-template-columns:22px 1fr auto 60px;gap:9px;align-items:center;border-bottom:1px solid var(--border);padding:12px 1px;width:100%;text-align:left}
+.worldrow{grid-template-columns:32px 1fr auto auto}
+.warrow b,.worldrow b{font-size:.92rem}
+.warrow>div:nth-child(3){text-align:right;color:#ffda77}
+.openarm{justify-content:center;min-height:39px;background:#303b51;text-decoration:none;border-radius:8px;color:#ffdc80;font-size:.84rem}
+.duel,.duelline,.dayline{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.duel select{min-width:0;font-size:16px;padding:10px 7px}
+.duelline,.dayline{grid-template-columns:1fr 1.7fr 1fr;text-align:center}
+.dayline{grid-template-columns:1fr 1.5fr 1.5fr;font-size:.9rem}
+.duelline span{color:var(--muted);font-size:.9rem}
+.pending #scouting,.pending #elite,.pending #league-guide,.pending #syncbar,.guest #scouting{display:none!important}
+@media(max-width:720px){
+ #scouting:not([hidden]){grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px}
+ #scouting button{padding:11px 8px;gap:6px}
+ #scouting button>svg:last-child{display:none}
+ #scouting button>svg:first-child{width:17px}
+ #scouting button:last-child:nth-child(odd){grid-column:1/-1;justify-content:center}
+ #scouting b{font-size:.84rem}#scouting small{font-size:.74rem}
+ #league-guide .pick{gap:2px;padding:3px}
+ #league-guide button{font-size:.77rem;line-height:1.25;padding:4px 3px}
+ #labbody,#elite{padding:12px}
+ .recipe{padding:12px}.recipe-name h3{font-size:.93rem}
+ .copyrow button,.copyrow a{font-size:.8rem;gap:5px}
+ .rates span{font-size:.72rem}.rates b{font-size:.84rem}.dayline{font-size:.79rem}
+ .duel select{font-size:16px;max-width:100%}.pick button{font-size:.84rem}
+ .warrow,.worldrow{gap:6px}
+}
+@media(max-width:365px){#scouting button>svg{display:none}.copyrow svg{display:none}.rates{grid-template-columns:1fr 1fr}.duelline span{font-size:.8rem}}

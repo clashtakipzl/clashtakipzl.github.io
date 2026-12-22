@@ -7,7 +7,7 @@ const groupAPI=(()=>{
  function trim(){if(cache.size>180)cache.clear()}
  let session='',onExpire=null
  function setSession(value,expired){
-  if(value!==session)cache.clear()
+  if(value!==session){cache.clear();if(typeof window!=='undefined')window.dispatchEvent(new Event('la:session'))}
   session=value||'';onExpire=expired
  }
  const signedIn=()=>Boolean(session)
@@ -71,7 +71,19 @@ const groupAPI=(()=>{
   const old=trimLog(previous),latest=trimLog(incoming);
   return latest.length>=old.length?latest:old
  }
- return {setSession,signedIn,query,log,batch,tierOf,compatible,sameLog,matchSnapshot}
+ async function histories(tags,signal,fresh=false){
+  if(!Array.isArray(tags)||!tags.length||tags.length>5||!tags.every(valid))throw Error('invalid')
+  const scope='&view=battles'+(tags.length>1?'&members='+enc(tags.slice(1).join(',')):'')+(fresh?'&fresh=1':'')
+  const x=await direct(tags[0],signal,scope)
+  if(!Array.isArray(x.records))throw Error(x.error||'unavailable')
+  return x.records.filter(r=>tags.includes(r.tag)&&Array.isArray(r.items))
+ }
+ async function leaders(signal){
+  const x=await direct('',signal,'&view=leaders')
+  if(!Array.isArray(x.items)||!x.items.length)throw Error(x.error||'unavailable')
+  return x
+ }
+ return {leaders,histories,setSession,signedIn,query,log,batch,tierOf,compatible,sameLog,matchSnapshot}
 })();
 if(typeof module!=='undefined')module.exports=groupAPI;
 

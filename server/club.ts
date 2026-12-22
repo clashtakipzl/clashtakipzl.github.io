@@ -9,7 +9,7 @@ type Row=Record<string,any>
 const valid=(t:unknown)=>typeof t==='string'&&/^#[0289PYLQGRJCUV]{3,15}$/.test(t)
 const enc=encodeURIComponent
 async function db(req:Row){
- const res=await fetch(base+'/rest/v1/rpc/'+(req.action==='resume'?'la_resume':'la_request'),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({req}),signal:AbortSignal.timeout(12000)})
+ const res=await fetch(base+'/rest/v1/rpc/'+(['login','signup','pulse','unlock','lock','resume','recover','change','plus'].includes(req.action)?'la_portal':'la_request'),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({req}),signal:AbortSignal.timeout(12000)})
  if(!res.ok){console.error('rpc',res.status,(await res.json().catch(()=>({}))).code);throw Error('storage')}
  return await res.json()
 }
@@ -130,7 +130,7 @@ Deno.serve(async(req:Request)=>{
   const raw=await req.text()
   if(raw.length>12000)return send({error:'invalid'})
   const b=JSON.parse(raw),action=b.action
-  if(!['login','signup','recover','resume','change','logout','pulse','members','preferences','signout_member','unlock','lock','block','rotate','clan','past','season','round','save','history'].includes(action))return send({error:'invalid'})
+  if(!['plus','login','signup','recover','resume','change','logout','pulse','members','preferences','signout_member','unlock','lock','block','rotate','clan','past','season','round','save','history'].includes(action))return send({error:'invalid'})
   const session=req.headers.get('x-arena')||''
   if(!['login','signup','recover'].includes(action)&&!/^[a-f0-9]{64}$/.test(session))return send({error:'expired'})
   const addr=req.headers.get('x-forwarded-for')?.split(',')[0]||'shared'
@@ -138,6 +138,33 @@ Deno.serve(async(req:Request)=>{
   const payload:Row={action,session,ip}
   for(const k of ['email','name','password','code','current','id','tag','season']){
    if(b[k]!==undefined){if(typeof b[k]!=='string'||b[k].length>200)return send({error:'invalid'});payload[k]=b[k]}
+  }
+  if(action==='plus'){
+   const o=b.op
+   if(typeof o!=='string'||o.length>24)return send({error:'bad_input'})
+   const body:Row={action,op:o,ip,session,origin}
+   for(const [field,max] of Object.entries({id:36,iban:50,recipient:100,link:320,text:800,tag:16})){
+    if(b[field]!==undefined){
+     if(typeof b[field]!=='string'||b[field].length>max)return send({error:'bad_input'})
+     body[field]=b[field]
+    }
+   }
+   if(Number.isInteger(b.tier))body.tier=b.tier
+   if(Number.isInteger(b.th))body.th=b.th
+   body.confirmed=b.confirmed===true
+   const saved=await db(body)
+   if(o!=='village'||saved.error||!valid(b.tag))return send(saved)
+   const player=await api('players/'+enc(b.tag),45)
+   if(player.tag!==b.tag)return send(saved.items?.length?{...saved,stale:true}:{error:'clash'})
+   const snapshot:Row={tag:player.tag,name:player.name,th:player.townHallLevel,at:Date.now(),units:[]}
+   for(const kind of ['heroes','heroEquipment','troops','spells']){
+    for(const row of player[kind]||[]){
+     if(row.village&&row.village!=='home'||typeof row.name!=='string'||!Number.isInteger(row.level)||!Number.isInteger(row.maxLevel)||row.maxLevel<1)continue
+     snapshot.units.push({kind,name:row.name,level:row.level,max:row.maxLevel,equipped:kind==='heroes'?(row.equipment||[]).map((e:Row)=>e.name):undefined})
+    }
+   }
+   if(!snapshot.units.length)return send({error:'clash'})
+   return send(await db({...body,snapshot}))
   }
   if(action==='preferences'){
    const p=b.prefs

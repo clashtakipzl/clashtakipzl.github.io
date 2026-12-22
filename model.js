@@ -2,7 +2,7 @@
 const arenaModel=(()=>{
 const promotion=[0,50,50,50,50,50,50,50,40,40,35,40,35,30,40,35,30,40,35,30,35,30,30,35,30,25,35,30,25,20,20,20,20,15,5,3,0];
 function rules(t,n=100){
- const title=t>=34?['Efsane Ligi III','Efsane Ligi II','Efsane Ligi I'][t-34]:t?['İskelet','Barbar','Okçu','Büyücü','Valkür','Cadı','Golem','P.E.K.K.A','Titan','Ejderha','Elektro Ejderha'][Math.floor((t-1)/3)]+' Ligi '+t:'Ligsiz';
+ const title=t>=31&&t<=33?'Elektro '+t:t>=25&&t<=27?'Titan '+t:t>=34?['Efsane Ligi III','Efsane Ligi II','Efsane Ligi I'][t-34]:t?['İskelet','Barbar','Okçu','Büyücü','Valkür','Cadı','Golem','P.E.K.K.A','Titan','Ejderha','Elektro Ejderha'][Math.floor((t-1)/3)]+' Ligi '+t:'Ligsiz';
  const max=t===36?8:t===35?30:t===34?24:t>=31?18:t>=28?14:t>=19?12:t>=13?10:t>=7?8:t?6:0;
  const down=t<=1||t===36?0:t<8?5:t<11?10:t<20||t>=33?15:20;
  return {title,max,up:t===35?Math.min(3,n):t===34?Math.min(5,n):Math.round(n*promotion[t]/100),down:Math.round(n*down/100),rate:promotion[t]};

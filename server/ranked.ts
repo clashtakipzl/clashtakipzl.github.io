@@ -25,13 +25,14 @@ async function activeMember(session:string){
  const base=Deno.env.get('SUPABASE_URL')
  const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default
  if(!base||!secret)throw Error('unavailable')
- const r=await fetch(base+'/rest/v1/rpc/la_membership',{
+ const r=await fetch(base+'/rest/v1/rpc/la_access',{
   method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
   headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},
   body:JSON.stringify({session_token:session})
  })
  if(!r.ok)throw Error('unavailable')
- return (await r.json())===true
+ const level=await r.json()
+ return Number.isInteger(level)?level:-1
 }
 export async function ranked(req:Request){
  const origin=req.headers.get('origin')||''
@@ -46,25 +47,29 @@ export async function ranked(req:Request){
  const session=req.headers.get('x-arena')||''
  if(!/^[0-9a-f]{64}$/.test(session))return reply({error:'expired'},401)
  if(limited(req))return reply({error:'busy'},429)
+ let level=-1
  try{
-  if(!await activeMember(session))return reply({error:'expired'},401)
+  level=await activeMember(session)
+  if(level<0)return reply({error:'expired'},401)
  }catch{return reply({error:'unavailable'},503)}
  // Keep the same URL for successive history batches so mobile browsers can reuse CORS preflight.
  const input=req.method==='POST'?await req.text().catch(()=>''):new URL(req.url).search
  if(!input||input.length>550)return reply({error:'invalid_request'},400)
  const q=new URLSearchParams(input)
  const tag=q.get('tag')??'',scope=q.get('group'),season=q.get('season')
- if(!valid(tag)||(scope!==null&&(!valid(scope)||!/^\d{1,13}$/.test(season||''))))return reply({error:'invalid_request'},400)
+ const view=q.get('view')||''
+ if(!['','leaders','battles'].includes(view))return reply({error:'invalid_request'},400)
+ if((view!=='leaders'&&!valid(tag))||(scope!==null&&(!valid(scope)||!/^\d{1,13}$/.test(season||''))))return reply({error:'invalid_request'},400)
  const relay=(Deno.env.get('COC_ROYALEAPI_TOKEN')||Deno.env.get('coc_royaleapi_token'))?.trim().replace(/^Bearer\s+/i,'')
  const bearer=relay||Deno.env.get('COC_TOKEN')?.trim()
  const status=!bearer?'not_configured':relay?'relay':'direct'
  if(q.get('status')==='1')return reply({configuration:status})
  const host=relay?'https://cocproxy.royaleapi.dev':bearer?'https://api.clashofclans.com':'https://proxy.clashk.ing'
  const batch=q.get('members')?.split(',')||[]
- if(batch.length&&(!scope||batch.length>8||!batch.every(valid)))return reply({error:'invalid_request'},400)
- const cacheId=[tag,scope,season,batch.join(',')].join('|')
+ if(batch.length&&((!scope&&view!=='battles')||batch.length>8||!batch.every(valid)))return reply({error:'invalid_request'},400)
+ const cacheId=view==='leaders'?'leaders':view==='battles'?'battles|'+tag:[tag,scope,season,batch.join(',')].join('|')
  const old=memo.get(cacheId)
- if(!batch.length&&old&&old.until>Date.now()&&q.get('fresh')!=='1')return reply(old.body)
+ if(view!=='battles'&&!batch.length&&old&&old.until>Date.now()&&q.get('fresh')!=='1')return reply(old.body)
  const snapshotKey='group|'+tag+'|'+scope+'|'+season
  const recent=batch.length?memo.get(snapshotKey):null
  const api=async(path:string)=>{
@@ -73,6 +78,46 @@ export async function ranked(req:Request){
   return await r.json()
  }
  try{
+  if(memo.size>240)memo.clear()
+  if(view==='leaders'){
+   const board=await api('locations/global/rankings/players?limit=100')
+   const items=(board.items||[]).filter((p:Item)=>valid(p.tag)&&p.leagueTier?.id===105000036&&Number.isInteger(p.rank)).slice(0,100)
+    .map((p:Item)=>({tag:p.tag,name:p.name,rank:p.rank,previousRank:p.previousRank,cups:p.trophies,clan:p.clan?.name}))
+   if(!items.length)return reply({error:'unavailable'})
+   const body={items,checked:Date.now()}
+   memo.set(cacheId,{body,until:Date.now()+60000})
+   return reply(body)
+  }
+  if(view==='battles'){
+   if(level<1&&batch.length)return reply({error:'restricted'},403)
+   const tags=[...new Set([tag,...batch])]
+   if(tags.length>5)return reply({error:'invalid_request'},400)
+   const records:Item[]=[]
+   const read=async(t:string)=>{
+    const k='history|'+t,c=memo.get(k)
+    if(c&&c.until>Date.now()&&q.get('fresh')!=='1')return c.body
+    try{
+     const data=await api('players/'+enc(t)+'/battlelog')
+     const source=Array.isArray(data)?data:data.items
+     if(!Array.isArray(source))return null
+     const items=source.slice(0,50).filter((a:Item)=>typeof a.attack==='boolean'&&typeof a.battleType==='string'&&/^\d{8}T\d{6}(?:\.\d{3})?Z$/.test(a.battleTimestamp)&&Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3)
+      .map((a:Item)=>({mode:a.battleType,attack:a.attack,time:a.battleTimestamp,stars:a.stars,dmg:a.destructionPercentage,
+       opponent:a.opponentName,oppTag:a.opponentPlayerTag,th:a.opponentTownHallLevel,seconds:a.battleTime,
+       code:typeof a.armyShareCode==='string'&&/^[hidus0-9xpem_-]{3,1400}$/.test(a.armyShareCode)?a.armyShareCode:undefined}))
+     const body={tag:t,items,checked:Date.now()}
+     memo.set(k,{body,until:Date.now()+45000})
+     return body
+    }catch{return null}
+   }
+   for(let n=0;n<tags.length;n+=3){
+    const result=await Promise.all(tags.slice(n,n+3).map(read))
+    for(const row of result)if(row)records.push(row)
+   }
+   // The free tier gets league events only. Never expose cached army codes across roles.
+   return reply({records:level>0?records:records.map(r=>({tag:r.tag,checked:r.checked,
+    items:r.items.filter((a:Item)=>a.mode==='legend'||a.mode==='ranked')
+     .map((a:Item)=>({mode:a.mode,attack:a.attack,time:a.time,stars:a.stars,dmg:a.dmg,opponent:a.opponent,oppTag:a.oppTag}))}))})
+  }
   // Reuse only a previously verified roster, for a short time and only for background logs.
   // The session is rechecked on every request, even when a roster is warm.
   const known:Item|undefined=recent&&recent.until>Date.now()?recent.body:undefined
@@ -81,7 +126,13 @@ export async function ranked(req:Request){
   const profile={tag,name:p.name,townHallLevel:p.townHallLevel,clan:p.clan?.name,clanTag:p.clan?.tag,leagueTier:p.leagueTier}
   const id=groupTag(String(p.currentLeagueGroupTag||'')),sid=String(p.currentLeagueSeasonId||'')
   if(scope&&(scope!==id||season!==sid))return reply({error:'group_changed'})
-  if(p.leagueTier?.id===105000036)return reply({profile,reason:'legend_one'})
+  if(p.leagueTier?.id===105000036){
+   const stats=p.legendStatistics||{},now=stats.currentSeason||{}
+   const body={profile,legend:{cups:now.trophies??p.trophies,rank:now.rank??p.globalRank,
+    best:stats.bestSeason,previous:stats.previousSeason,total:stats.legendTrophies},reason:'legend_one',source:bearer?'supercell':'clashking'}
+   memo.set(cacheId,{body,until:Date.now()+8000})
+   return reply(body)
+  }
   if(!valid(id)||!/^\d{1,13}$/.test(sid)||Number(sid)<=0)return reply({profile,reason:'unregistered'})
   const g=known?.group??await api('leaguegroup/'+enc(id)+'/'+sid+'?playerTag='+enc(tag))
   if(!g.members?.some((m:Item)=>m.playerTag===tag))return reply({error:'wrong_group'})

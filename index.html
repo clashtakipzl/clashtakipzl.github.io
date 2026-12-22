@@ -10,8 +10,9 @@ if (location.hostname === 'goko1433.github.io' && /^\/Clash(?:\/index\.html|\/)?
 </script>
 <title>LigArena • Clash of Clans Lig Takibi</title><meta name="description" content="Oyuncu etiketinle Clash of Clans lig grubunu, savaş sonuçlarını ve yükselme ihtimallerini takip et.">
 <link rel="icon" href="badge.webp"><link rel="preload" as="font" href="font.woff" type="font/woff" crossorigin><link rel="stylesheet" href="style.css?v=24">
-<script defer src="model.js?v=24"></script><script defer src="league.js?v=30"></script><script defer src="app.js?v=30"></script><link rel="stylesheet" href="club.css?v=30">
-<script defer src="clan-model.js?v=28"></script><script defer src="club.js?v=30"></script></head>
+<script defer src="model.js?v=32"></script><script defer src="league.js?v=32"></script><script defer src="app.js?v=32"></script><link rel="stylesheet" href="club.css?v=30">
+<script defer src="clan-model.js?v=28"></script><link rel="stylesheet" href="scout.css?v=32">
+<script defer src="armies.js?v=32"></script><link rel="stylesheet" href="plus.css?v=32"><script defer src="plus.js?v=32"></script><script defer src="scout.js?v=32"></script><script defer src="club.js?v=32"></script></head>
 <body class="landing guest">
 <header><div class="wrap top">
 <button class="brand" data-action="home" aria-label="LigArena ana sayfa"><svg viewBox="0 0 52 52" width="43" height="43" aria-hidden="true"><path fill="#fb9b1c" d="M3 6 26 1 49 6 47 29 40 40 26 51 12 40 5 29Z"/><path fill="#ffdb58" d="M3 6 26 1V51L12 40 5 29Z"/><path fill="#191d27" d="M8 10 26 6 44 10 42 28 36 37 26 45 16 37 10 28Z"/><path fill="#ffb82e" d="M14 12 20 13 37 31 34 34ZM38 12 32 13 15 31 18 34Z"/><path stroke="#ffcd44" stroke-width="3" d="M20 35 12 27M32 35 40 27M17 31 14 35M35 31 38 35"/></svg><span>Lig<b>Arena</b></span></button>
@@ -25,17 +26,20 @@ if (location.hostname === 'goko1433.github.io' && /^\/Clash(?:\/index\.html|\/)?
 <div class="heroContent">
 <div class="overline"><span></span> CLASH OF CLANS</div>
 <h1>Lig <em>Takibi</em></h1>
-<p id="hero-text" hidden>Haftalık grubunu, savaşlarını ve yükselme şansını gör.</p>
+<p id="hero-text" hidden>Grubunu, son savaşlarını ve yükselme şansını incele.</p>
 <div id="join">
-<p>Oyuncu ve klan etiketiyle arama yapmak için giriş yap.</p>
+<p>Oyuncu etiketiyle ligini takip etmek için giriş yap.</p>
 <div><button type="button" class="gold" data-club="login">Giriş yap <i data-i="chevron-right"></i></button><button type="button" class="soft" data-club="signup">Üye ol</button></div>
 </div>
 <form id="search" hidden><label><i data-i="hash"></i><input id="tag" disabled aria-label="Oyuncu etiketi" placeholder="Oyuncu etiketini gir" autocorrect="off" spellcheck="false" autocomplete="off" autocapitalize="characters" maxlength="150"></label><button id="submit" disabled class="gold"><i data-i="search"></i>Grubu Bul</button></form>
 </div></section>
 <div id="message" role="status"></div>
+<div id="league-guide" aria-label="Lig kuralları"></div>
 <div id="summary"></div>
 <div id="notice"></div>
 <div id="syncbar" hidden><span id="synctime"></span><button class="soft" data-action="refresh" id="syncnow" aria-label="Sıralamayı yenile"><i data-i="refresh-cw"></i> Yenile</button></div>
+<div id="scouting"></div>
+<section id="elite" class="panel" hidden></section>
 <section id="intro" class="panel">
 <div class="welcome"><div><h2><i data-i="chart-no-axes-combined"></i>Efsane II grup dağılımı</h2><p>Haftalık turnuva · 100 oyuncu</p></div>
 <button class="soft" data-action="where"><i data-i="circle-question-mark"></i>Etiketim nerede?</button></div>
@@ -59,5 +63,5 @@ if (location.hostname === 'goko1433.github.io' && /^\/Clash(?:\/index\.html|\/)?
 <div id="feedtabs"></div><div id="coverage"></div><div id="feed"></div><div id="stamp"></div></section></div>
 <footer><div>LigArena • Veri kaynakları <a href="https://developer.clashofclans.com/" target="_blank" rel="noopener">Supercell</a> ve <a href="https://api.clashk.ing/" target="_blank" rel="noopener">ClashKing</a> · <a href="https://support.supercell.com/clash-of-clans/tr/articles/ranked-leagues-5.html" target="_blank" rel="noopener">Lig kuralları</a></div><div>Bu içerik resmî değildir. Supercell tarafından desteklenmez. <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noopener">Fan içerik politikası</a></div></footer>
 </main>
-<dialog id="dialog"><div id="modal"></div></dialog><div role="status" id="toast"></div>
+<dialog id="plus-panel" aria-labelledby="plus-title"></dialog><dialog id="scout" aria-labelledby="scout-title"></dialog><dialog id="dialog"><div id="modal"></div></dialog><div role="status" id="toast"></div>
 </body></html>

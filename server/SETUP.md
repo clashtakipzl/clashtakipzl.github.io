@@ -35,3 +35,11 @@ Yerel testler için `node --test server/*.test.cjs` çalıştırın.
 Normal üyelerin kayıtları, toplu üye listesinden ayrı tutulur. Üyeler **Hesabım** üzerinden oyuncu ve klan etiketlerini kaydedebilir. Son altı başarılı oyuncu sorgusu, en fazla 50 favori ve yenileme ayarı hesapla eşitlenir. Oturum kapatıldığında arama alanları kapanır ve sonuçlar temizlenir. Yardımcı erişimi için kişisel üyelikten sonra **Hesabım → Erişim kodu** kullanılır. Ana yönetici, üyelerin oturumlarını sonlandırabilir. Üye parolaları ve kurtarma kodları okunamaz.
 
 Lig sonuçlarındaki son savaş kartı yalnızca tamamlanmış ve ayrıntıları bulunan maçları dikkate alır. Hazırlıklar ve devam eden maçlar bu kartın yerini almaz.
+
+## Analiz ve paket yetkileri
+
+Mevcut kurulumda ana yönetici oluşturulduktan sonra bir kez `plus.sql` uygulanır. Ardından `club.ts` ve `ranked.ts` dağıtılır. Oturum, rol ve paket süresi sunucuda denetlenir. Yönetici ve yardımcısı analizleri kullanabilir. Ödeme yönetimi mevcut tek ana yöneticinin kullanıcı kimliğine sabitlenir. Satış yetkisi istemciden değiştirilemez. IBAN yalnızca açık talep süresince özel tabloda tutulur. Havale doğrulaması elle yapılır.
+
+Satış varsayılan olarak kapalıdır. GitHub Pages alanları mağaza yapılandırmasında kabul edilmez. Canlı satış öncesi Supercell'in onayı, uygun barındırma, satıcı bilgileri, sözleşmeler ve veri koruma hazırlığı gerekir. Yeni alan adını iki Edge Function izin listesine ve varsa yönlendirmelere ekleyin. Yalnızca bu hazırlıklar tamamlandığında özel arena.store kaydında host ve enabled ayarlarını değiştirin. İlgili alan adını test edin. Gizli anahtarları ve banka bilgilerini depoya eklemeyin.
+
+Testler için `node --test server/*.test.cjs` çalıştırın. Yalıtılmış veritabanı testi için geliştirme ortamında @electric-sql/pglite kurulu iken `node server/portal.test.mjs` çalıştırın. Gerçek hesap veya banka işlemi kullanılmaz.

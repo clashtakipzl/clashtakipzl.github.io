@@ -151,7 +151,7 @@ async function load(tag,auto=false,force=false){
   if(!carry||!auto)reset();
   if(!carry&&memberSelected)$('#dialog').close();
   const previousEvents=new Set(s.events);
-  s={kind,tier:t,profile,rows,league,events,groupId,backend,source:data.source,week:start,season,checked:Date.now(),requested,issue,reason,log};
+  s={kind,tier:t,profile,legend:data.legend,rows,league,events,groupId,backend,source:data.source,week:start,season,checked:Date.now(),requested,issue,reason,log,force};
   if(!auto&&profile?.tag===tag)window.dispatchEvent(new CustomEvent('la:player',{detail:profile}));
   note('');render();beginCollection(carry,events.filter(e=>e.change&&!previousEvents.has(e)));schedule();
   if(carry&&memberSelected&&$('#dialog').open){
@@ -230,7 +230,7 @@ function schedule(delay=ttl){
 function syncBar(){
  const bar=$('#syncbar');
  if(!bar)return;
- bar.hidden=s.kind!=='group'||!groupAPI.signedIn();
+ bar.hidden=(s.kind!=='group'&&!s.legend)||!groupAPI.signedIn();
  if(bar.hidden)return;
  const wait=Math.max(0,Math.ceil((nextCheck-Date.now())/1000));
  const status=busy?'Kontrol ediliyor…':!ttl?'Elle yenileme':s.err?'Tekrar denenecek · '+wait+' sn':'Sonraki kontrol · '+wait+' sn';
@@ -260,11 +260,13 @@ function render(){
  $('#overview').hidden=true;
  $('#notice').innerHTML='';
  $('#summary').innerHTML=`<div class="league"><img src="badge.webp" alt=""><div><h2>${esc(l.title)} ${sample||manual?'<small class="sample">'+(sample?'Örnek grup':'Elle girildi')+'</small>':''}</h2>
- <div class="muted">${p?'<button data-action="favorite" aria-label="Favoriyi değiştir" class="fav '+(isFav(p.tag)?'marked':'')+'">'+icon('star',17)+'</button><b>'+esc(p.name)+'</b> '+esc(p.tag):icon('users',17)+' '+(landing?'100 kişilik haftalık grup':s.rows.length+' oyuncu')}${p?.townHallLevel?' · BB '+esc(p.townHallLevel):''}</div></div></div>
- ${l.max?'<div class="stat win">'+icon('chevrons-up',24)+'<div><small>Yükselme</small><b>'+(s.tier===36?'En üst lig':s.tier>=34||!empty?'İlk '+l.up:'İlk %'+l.rate)+'</b></div></div><div class="stat battle">'+icon('swords',22)+'<div><small>'+(s.tier===36?'Günlük':'Haftalık')+' saldırı</small><b>'+l.max+' hak</b></div></div>':''}
+ <div class="muted">${p?'<button data-action="favorite" aria-label="Favoriyi değiştir" class="fav '+(isFav(p.tag)?'marked':'')+'">'+icon('star',17)+'</button><b>'+esc(p.name)+'</b> '+esc(p.tag):icon('users',17)+' '+(landing?(s.tier===36?'Dünya sıralaması':'100 kişilik haftalık grup'):s.rows.length+' oyuncu')}${p?.townHallLevel?' · BB '+esc(p.townHallLevel):''}</div></div></div>
+ ${l.max?'<div class="stat win">'+icon('chevrons-up',24)+'<div><small>Yükselme</small><b>'+(s.tier===36?'En üst lig':s.tier>=34||(!empty&&!landing)?'İlk '+l.up:'İlk %'+l.rate)+'</b></div></div><div class="stat battle">'+icon('swords',22)+'<div><small>'+(s.tier===36?'Günlük':'Haftalık')+' saldırı</small><b>'+l.max+' hak</b></div></div>':''}
  ${s.tier&&s.tier!==36?'<div class="stat remaining">'+icon('clock-3',22)+'<div><small>Haftanın bitimine</small><b id="countdown"></b></div></div>':''}`;
  timeLeft();
+ if(typeof scout!=='undefined'&&typeof scout.render==='function')scout.render();
  if(landing)return;
+ if(s.legend){$('#statusbox').hidden=true;return}
  if(empty){
   const n=!s.tier?'Aktif lig kaydı yok.':errorFor(s.reason),hint=s.issue?errorFor(s.issue):'';
   $('#statusbox').innerHTML=`<div class="stateicon">${icon('users',24)}</div><div><h2>${s.tier===36?'Efsane I':s.tier?'Haftalık grup bekleniyor':'Turnuva bulunamadı'}</h2><p>${esc(n)} ${esc(hint)}</p><small>${s.backend&&s.source!=='clashking'?'Supercell':'ClashKing'} · Son kontrol ${clock(s.checked)}${ttl?' · '+ttl+' sn arayla':''}</small></div><div class="btnrow"><button class="soft" data-action="refresh">${icon('refresh-cw',16)} Yenile</button>${s.tier===36?'':'<button class="soft" data-action="import">Grup gir</button>'}</div>`;
@@ -390,6 +392,7 @@ function paintMember(){
  el.innerHTML=`<div class="profileline"><span>${esc(r.tag)} · ${esc(s.league.title)}${s.kind==='demo'?' · Örnek':''}</span>${real?'<button class="iconbtn '+(isFav(r.tag)?'marked':'')+'" data-save="'+esc(r.tag)+'" aria-label="Favoriyi değiştir">'+icon('star',17)+'</button>':''}</div>
  <div class="quick"><span><small>Sıra</small><b>${r.rank} / ${s.rows.length}</b></span><span><small>Kupa</small><b>${fmt(r.cups)}</b></span><span><small>Yükselme</small><b class="good">${percent(r.chance)}</b></span></div>
  <div class="switches">${tabs.map(([k,title,n])=>`<button class="${view===k?'sel':''}" data-view="${k}">${title}${n==null?'':' ('+n+')'}</button>`).join('')}</div><div id="journal"></div>`;
+ if(real&&s.kind==='group'&&portal.level())el.querySelector('.quick').insertAdjacentHTML('afterend','<button class="wide scout-player" data-scout-player="'+esc(r.tag)+'">'+icon('swords',16)+' Ordular ve son savaşlar '+icon('chevron-right',16)+'</button>');
  const box=$('#journal');
  if(view==='analysis'){
   const need=r.delta==null?null:Math.max(0,1-r.delta);
@@ -451,8 +454,8 @@ const actions={
  refresh:()=>{if(!busy&&s.profile)load(s.profile.tag,true,true)},
  stand:()=>{$('#dashboard').className='';$('#tabs button').className='active';$('#tabs button+button').className=''},
  events:()=>{$('#dashboard').className='showfeed';$('#tabs button').className='';$('#tabs button+button').className='active'},
- help:()=>modal('Lig takibi nasıl çalışır?',`<p>Clash of Clans profilindeki # ile başlayan etiketi veya oyuncu bağlantısını yapıştır. Site her açılışta boş başlar. Favorilerin bu cihazda kalır.</p>
- <h3>Haftalık grup</h3><p>Oyuncunun aktif grubu sezon, lig ve etiket üzerinden doğrulanır. Grup üyesine dokunarak o oyuncunun saldırı ve savunma kayıtlarını incele. Efsane I genel sıralaması gösterilmez.</p>
+ help:()=>modal('Lig takibi nasıl çalışır?',`<p>Clash of Clans profilindeki # ile başlayan etiketi veya oyuncu bağlantısını yapıştır. İlk girişte etiket alanı boştur. Favorilerin hesabına kaydedilir.</p>
+ <h3>Haftalık grup</h3><p>Oyuncunun aktif grubu sezon, lig ve etiket üzerinden doğrulanır. Grup üyesine dokunarak o oyuncunun saldırı ve savunma kayıtlarını incele. Efsane I ekranında dünya ilk 100 sıralaması ve oyuncunun son savaşları yer alır.</p>
  <h3>Savaş akışı</h3><p>Sayfa açıkken iki kontrol arasında değişen saldırı, savunma, kupa ve sıralar gösterilir. Değişim saati tespit anıdır. Ayrıntılı savaşlarda kaynağın bildirdiği saat kullanılır. Tümü sekmesi her karşılaşmayı saldıran taraf üzerinden bir kez gösterir. Savunma sekmesinde aynı maçın savunmadaki oyuncuya kalan kupası gösterilir. Sonuçlar gecikebilir veya toplu gelebilir. Devam eden saldırı bilgisi sunulmaz.</p>
  <h3>Yüzde hesabı</h3><p>İlk yüzde, sıranın grup büyüklüğüne oranıdır. Lig kurallarına ve grup büyüklüğüne göre yükselme ve düşme sınırları yuvarlanır. Eşit kupada kaynağın sırası esas alınır.</p>
  <p>2.400 simülasyonda tüm kalan hakların kullanılacağı varsayılır. Başlangıç ortalaması saldırıda 31, savunmada 9 kupadır. Saldırı ve savunma performansı ayrı tahmin edilir. Tüm saldırılar yüklenince ortalamalar gerçek kupa dağılımıyla güncellenir. Kalan saldırılar ve savunmalar rastgele eşleştirilir ve maç başına 40 kupa paylaştırılır. Eşit tahminlerde sıra kura ile belirlenir. Yüzdeler resmî sonuç veya garanti değildir.</p><button class="wide" data-action="import">Kendi grup listemi gir</button><button class="wide" data-action="sample">Örnek grubu incele</button>`),
