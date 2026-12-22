@@ -1,6 +1,6 @@
 # LigArena • Haftalık lig verileri
 
-GitHub Pages arayüzü, LigArena projesindeki `ranked` adlı Supabase Edge Function üzerinden oyuncu ve grup sorgularını yapar. Sunucu kodu [ranked.ts](./ranked.ts) dosyasındadır. Uygulama herkese açık oyun verileri için tasarlanmıştır. Web uygulamasındaki Supabase yayın anahtarı gizli değildir. Veritabanı tablosu kullanılmaz.
+GitHub Pages arayüzü, LigArena projesindeki `ranked` adlı Supabase Edge Function üzerinden oyuncu ve grup sorgularını yapar. Sunucu kodu [ranked.ts](./ranked.ts) dosyasındadır. Uygulama herkese açık oyun verileri için tasarlanmıştır. Web uygulamasındaki Supabase yayın anahtarı gizli değildir. Haftalık bireysel lig sorguları veritabanı kullanmaz.
 
 ## Yönetici bağlantısı
 
@@ -16,3 +16,16 @@ Anahtar tanımlanmadığında yalnızca herkese açık ClashKing verileri deneni
 Her oyuncu seçildiğinde sunucu aktif grubu ve turnuvayı tekrar doğrular. Grup veya sezon değişmişse farklı bir oyuncunun kayıtlarını göstermez. Sunucu aynı yanıtı sekiz saniyeye kadar bellekte tutabilir. Tarayıcı sayfa görünürken varsayılan olarak 15 saniye aralıklarla kontrol eder. Trafiği Supabase projesinin kullanım ekranından izle. Sunucudaki istek sınırı çalışan işlem başınadır.
 
 `node --test server/league.test.cjs` komutu hesaplama ve grup doğrulama testlerini çalıştırır.
+
+## Üyelik ve klan yönetimi
+
+İlk kurulumda `arena.sql` özel şemayı ve yalnızca sunucu rolüne açık işlevi kurar. Ana yönetici hesabı ve yardımcı paneli için bcrypt doğrulayıcıları özel ortamda bir kez tanımlanır. Gizli bilgileri depoya koymayın. Ardından `club.ts` dosyasını `club` olarak dağıtın. İşlev, yayın anahtarını ve kendi uygulama oturumunu doğrular. Proje adresi ve izinli köken dağıtımla eşleşmelidir.
+
+- E-posta bir giriş adıdır. Posta kutusu doğrulaması yapılmaz. Üyelik Supabase Auth kullanıcılarından ayrıdır. Kayıt ve parola değişimi tek kullanımlık bir kurtarma kodu verir.
+- Her hesap aynı anda bir etkin oturum kullanır. Oturum anahtarı sayfanın belleğinde tutulur. Çıkış, parola değişimi veya yeni giriş önceki anahtarı geçersiz kılar.
+- Görünür sekmede 45 saniyede bir durum sinyali gönderilir. 100 saniye içinde yeni sinyal gelmezse üye çevrimdışı gösterilir. Ölçülen süre yaklaşık site kullanım süresidir.
+- Ana yönetici yardımcı parolasını değiştirebilir veya tek bir üyenin panel erişimini kapatabilir. Kadrolar klan başına tek ortak taslaktır. Çakışan kayıtlar eski taslağın üzerine yazamaz.
+- Güncel savaş ve lig sorguları Supercell bağlantısını kullanır. Savaş günlüğü açık klanların geçmiş maçları ve lig sezonları için ClashKing arşivine yalnızca klan etiketi ve gerekiyorsa sezon gönderilir. Üyelik bilgileri ve oyun anahtarı arşive iletilmez.
+- Oyuncunun aldığı yıldız, kendi saldırılarının toplamıdır. Verdiği yıldız, her savaşta köyüne yapılan en iyi rakip saldırısının yıldızlarının toplamıdır. Grup tablosu galibiyet başına 10 bonus yıldız içerir. Hazırlık aşaması kaçan hak olarak sayılmaz.
+
+Yerel testler için `node --test server/*.test.cjs` çalıştırın.

@@ -52,7 +52,7 @@ export async function ranked(req:Request){
  try{
   const p=await api('players/'+enc(tag))
   if(p.tag!==tag)return reply({error:'wrong_player'})
-  const profile={tag,name:p.name,townHallLevel:p.townHallLevel,clan:p.clan?.name,leagueTier:p.leagueTier}
+  const profile={tag,name:p.name,townHallLevel:p.townHallLevel,clan:p.clan?.name,clanTag:p.clan?.tag,leagueTier:p.leagueTier}
   const id=groupTag(String(p.currentLeagueGroupTag||'')),sid=String(p.currentLeagueSeasonId||'')
   if(scope&&(scope!==id||season!==sid))return reply({error:'group_changed'})
   if(p.leagueTier?.id===105000036)return reply({profile,reason:'legend_one'})

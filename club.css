@@ -1,0 +1,104 @@
+[hidden]{display:none!important}
+.top{gap:clamp(18px,4.2vw,62px)}.top nav{gap:24px}.top .righttop{gap:16px}
+.top #account-btn{background:#302719;color:#ffca57;border:1px solid #6e5324;padding:0 15px;border-radius:11px;height:40px;white-space:nowrap}
+.in-club nav .active{color:var(--muted)}.in-club nav .active:after{display:none}
+.in-club nav [data-club]{color:var(--gold);box-shadow:inset 0 -3px var(--gold)}
+#club{max-width:1080px;padding-bottom:90px}
+#club h1{font-size:clamp(1.72rem,3vw,2.3rem);letter-spacing:-1px;line-height:1.17;text-shadow:none;margin:5px 0}
+#club h2{font-size:1.6rem;line-height:1.25;letter-spacing:-.6px}
+#club h3{font-size:1.12rem}#club h1,#club h2,#club h3,#club b,#club small,#club span,#cdialog b,#cdialog span{overflow-wrap:anywhere}
+#club p,#cdialog p,.chint{color:var(--muted);font-size:.91rem;line-height:1.55;margin:10px 0 15px}
+#club .chint{font-size:.83rem;margin:16px 3px}
+#club small,#cdialog small{display:block;color:var(--muted);font-size:.81rem;font-weight:700}
+.cbar,.ctitle,.ctools,.ctabs,.line,.cauthlinks,.hit,.history,.cnav,.pick>button:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cbar{margin:15px 0}.cbar button{color:#ced6e8;font-size:.9rem;flex-shrink:0}.cbar button:hover,.cauthlinks button,.eyebrow,.warhead>small:first-child,#club .cinfo,.cnav .ico{color:var(--gold)}
+.ctitle{margin:24px 0 14px}.ctabs{gap:7px;padding:5px;background:#161c27;border:1px solid var(--border);border-radius:14px;margin-bottom:20px}
+.ctabs button{flex:1;padding:12px 6px;min-height:45px;border-radius:10px;color:var(--muted)}
+.ctabs .on{color:var(--gold);background:#342b1c;box-shadow:inset 0 0 0 1px #71562a}
+.ctabs.sub{margin:18px 0 10px}
+.eyebrow{font-size:.76rem;font-weight:950;text-transform:uppercase;letter-spacing:1.6px}
+.cbox,.authcard,.cstats>div,.clanhead{border:1px solid var(--border);background:var(--panel);border-radius:18px;min-width:0}
+.cbox{padding:22px;overflow:hidden}.cbox+.cbox{margin-top:14px}.cbox>.cbar:first-child{margin-top:0}
+.authcard{display:grid;grid-template-columns:45% 1fr;overflow:hidden;max-width:850px;margin:48px auto 20px}
+.authvisual{display:flex;flex-direction:column;justify-content:flex-end;min-height:408px;padding:30px;background:linear-gradient(0deg,#0a1123 4%,#0f1b2add 31%,#0b112513 75%),url(arena.webp) 77% center/cover}
+.authvisual .overline{margin-bottom:12px}#club .authvisual p{color:#d1d8e4;margin-bottom:0}
+.authform{padding:36px;align-self:center}.cauthlinks{margin-top:24px}.cauthlinks button{font-size:.93rem}
+#club form:not(.clookup),#club form:not(.clookup) label{display:grid;gap:15px;background:none;height:auto;width:100%;padding:0;border:0;box-shadow:none}
+#club form:not(.clookup) label{font-weight:750;font-size:.92rem;gap:7px;color:#c9d0df}
+#club form p{margin:0;font-size:.84rem}
+#club input,#club textarea,#club select,#cdialog textarea{padding:12px 14px;background:#0d121c;border:1px solid #374158;color:white;border-radius:11px;font-size:16px;font-weight:700;min-width:0;width:100%;height:48px}
+#club textarea,#cdialog textarea{height:95px;resize:vertical;margin:12px 0 4px}
+#club input:focus,#club textarea:focus,#club select:focus{outline:2px solid #ffbe38;border-color:transparent}
+#club .gold,#cdialog .gold{font-size:.98rem;height:46px;flex-shrink:0;padding:0 20px}
+#club .soft,#cdialog .soft{min-height:40px}
+#cmsg:not(:empty),#club .cinfo{margin:15px 0;color:#ffd996;background:#33271b;border:1px solid #714f26;padding:12px 16px;border-radius:12px}
+#cdialog{padding:22px;color:white}#cdialog .modalhead{margin-bottom:16px}#cdialog code{display:block;background:#090e18;padding:18px;color:var(--gold);font-size:16px;border-radius:12px;overflow-wrap:anywhere;user-select:all}
+.ctools{margin:15px 0 0;flex-wrap:wrap;justify-content:flex-start;gap:8px}
+.cnav{width:100%;margin-top:16px;border:1px solid #364154;background:#202838;padding:16px;border-radius:12px;justify-content:flex-start;text-align:left}
+.cnav+.soft{margin-top:14px}
+.cgrid,.cstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px;align-items:start}
+.cgrid.split{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.cgrid>.cbox+.cbox{margin:0}.cstats{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cstats>div{padding:17px 19px}.cstats strong{font-size:1.55rem;display:block;letter-spacing:-.5px;margin-top:4px;color:#ffca60}
+.mrow{display:grid;grid-template-columns:minmax(0,1.45fr) 1.2fr .85fr 1fr 142px;gap:16px;align-items:center;padding:17px 0;border-top:1px solid var(--border);font-size:.93rem}
+.mrow small,.line small,.hit small,.history small,.ranked small{margin-top:3px}
+.cdot{display:inline-block;width:9px;height:9px;background:#77839c;border-radius:50%;margin-right:8px}.cdot.lit{background:var(--green);box-shadow:0 0 9px #4cdda266}
+#club summary,#cdialog summary{cursor:pointer;padding:10px 0;color:#e1e7f3;font-weight:850}
+#club .clookup{width:100%;height:auto;margin:0 0 18px}
+#club .clookup input{flex:1;text-transform:uppercase}
+.emptyclan{text-align:center;padding-block:45px;color:var(--gold)}.emptyclan h2{margin:15px 0;color:white}.emptyclan p{max-width:480px;margin-inline:auto!important}
+.clanhead{padding:19px 24px;background:linear-gradient(90deg,#161e30 0%,#161f31ec 40%,#14192296),url(arena.webp) 70% 45%/cover}
+.clanhead .cbar{margin:0}.clanhead .cbar+.cbar{margin-top:10px;font-size:.89rem;color:#d2dcef}.clanhead b{color:var(--gold)}
+#club .cbar select{width:auto;max-width:70%}
+.warhead{text-align:center;padding:20px 0;margin-bottom:18px;border-bottom:1px solid var(--border)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin:14px 0;font-weight:950;overflow-wrap:anywhere}
+.vs strong{display:block;color:var(--gold);font-size:1.9rem}.vs em{font-weight:1000;color:#7e8ba4}
+.line,.history,.hit,.ranked{width:100%;padding:13px 0;border-bottom:1px solid var(--border);text-align:left;font-size:.93rem;min-width:0}
+.line b,.hit b,.history b,.pick b{text-align:right;white-space:nowrap;margin-left:auto}
+.line b,.hit b,.ranked b,.pick b{color:var(--gold)}.hit>small{min-width:25px}
+button.history:disabled,.pick button:disabled:first-child{opacity:.76}
+.history .wintext,#savedstatus,.picked .ico{color:var(--green)}.history .losetext{color:var(--red)}
+.clog{max-height:530px;overflow:auto;scrollbar-width:thin;scrollbar-color:#394459 transparent}
+#chosen .clog{max-height:300px}.pick .iconbtn{flex:none}.pick>button:first-child{flex:1;text-align:left;justify-content:space-between}
+.progress{height:6px;border-radius:6px;background:#343e50;overflow:hidden}.progress i,.trend i{display:block;background:linear-gradient(#ffd165,#ffa525);height:100%}
+#savedstatus{font-size:.83rem;margin-top:14px}
+.trend{display:flex;align-items:end;gap:4px;margin:12px 0 22px;height:60px}.trend>div{height:100%;display:flex;align-items:end;position:relative;flex:1}.trend i{width:100%;border-radius:5px}.trend b{position:absolute;top:104%;width:100%;text-align:center;color:#abb8d1;font-size:.69rem}
+.ranked{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,minmax(0,15%));gap:7px;text-align:right}.ranked span:first-child{text-align:left}
+.cthead{color:#b4bfd4;font-size:.86rem}.ranked:hover:not(.cthead),.hit:hover,.history:hover,.pick:hover{background:#222a3a}
+#cdialog .cstats{grid-template-columns:1fr 1fr}#cdialog .cstats>div{padding:10px 14px;background:#101520}
+@media(max-width:1030px){.top{gap:20px}.top nav,.top .righttop{gap:16px}.top .righttop span{display:none}.mrow{grid-template-columns:1fr 1fr 1fr}.cgrid.split{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)}}
+@media(max-width:820px){.top nav{margin-left:auto}.top nav button:first-child{display:none}.top .righttop{margin:0}.cgrid.split{grid-template-columns:1fr}.authform{padding:25px}.top{gap:15px}.top .righttop,.top nav{gap:12px}}
+@media(max-width:720px){
+.top{height:auto;display:grid;grid-template-columns:1fr auto;gap:0;padding-top:8px}
+.top nav{order:3;grid-column:1/-1;margin:3px 0 0;justify-content:space-between;width:100%;height:41px}
+.top nav button:first-child{display:flex}.top nav button:nth-child(2),.top nav button,.top button:not(.brand){font-size:.85rem;gap:6px;min-height:36px}
+.top nav button{height:100%}.top #account-btn{padding:0 10px;font-size:.83rem;height:36px}.top .ico{height:18px;width:18px}
+.top #account-btn .ico{display:none}.top .righttop{gap:8px}
+.authcard,.cgrid{grid-template-columns:1fr;gap:12px}.authcard{margin:12px 0;gap:0}
+.authvisual{min-height:148px;padding:19px;background-position:75% 35%}.authvisual .overline{margin-bottom:6px}
+#club .authvisual p{font-size:.83rem;line-height:1.35;max-width:90%}
+#club .authvisual h2{font-size:1.35rem}.authform{padding:20px}
+#club form:not(.clookup){margin-top:14px}
+.ctabs{gap:3px;margin-bottom:14px}.ctabs button{font-size:.83rem;padding:9px 4px;gap:5px}.ctabs button svg{display:none}
+.ctitle{margin:14px 0}.cbox,.clanhead{padding:15px}.cstats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cstats>div{padding:12px 14px}.cstats strong{font-size:1.27rem}.mrow{grid-template-columns:1fr 1fr;gap:12px;font-size:.85rem}.mrow .soft{grid-column:1/-1}
+#club small,#cdialog small{font-size:.75rem}.ranked{font-size:.8rem;grid-template-columns:minmax(0,1fr) 13% 14% 10% 19%;gap:4px}.ranked small{font-size:.68rem!important}.ranked.cthead{font-size:.73rem}
+.line,.hit,.history{font-size:.87rem}.clog{max-height:390px}.ctools{gap:8px}
+#club .gold{padding:0 12px;font-size:.91rem}.clanhead .cbar+.cbar{font-size:.76rem}
+.cbar{gap:7px}#club .cbar select{max-width:62%}
+#club .clookup{display:flex;gap:8px}.clookup input{min-width:0}
+}
+@media(max-width:375px){.top nav .ico,.top .righttop [data-action=help]{display:none}.top nav button:nth-child(2),.top nav button{font-size:.8rem}.top .brand{font-size:1.24rem}.cbox{padding:12px}.ranked{font-size:.72rem}.top nav{gap:6px}}
+.ranked .against{color:#ff9c99}
+.ranked{grid-template-columns:minmax(0,1fr) 13% 14% 14% 17%;gap:4px}
+@media(max-width:600px){.ranked{font-size:.8rem;grid-template-columns:minmax(0,1fr) 12% 13% 14% 18%;gap:3px}.ranked.cthead{font-size:.68rem}.pick b{font-size:.76rem}.ranked span:last-child{font-size:.73rem}}
+.seasonhero{background:linear-gradient(106deg,#272437,#1c2335 54%,#21222b);margin-bottom:16px;border-color:#383b4b}
+.seasonhero .eyebrow{color:#ffca62}.leaguefig,.cteam{display:grid;align-items:center;text-align:center;gap:8px}
+.leaguefig{grid-template-columns:1fr 1fr 1fr;margin:18px 0}
+.leaguefig>div+div{border-left:1px solid #ffffff24}.leaguefig strong{font-size:1.85rem;font-weight:1000;color:#ffce69}
+#club .seasonhero p{text-align:center;color:#d0d4e6;margin:4px 0}
+.cteam{grid-template-columns:minmax(0,1fr) .32fr .5fr .5fr .55fr;gap:5px;padding:14px 5px;border-bottom:1px solid var(--border);font-size:.89rem}
+.cteam span:first-child{text-align:left;overflow-wrap:anywhere}.cteam.cthead{font-size:.8rem}.ourteam{background:#47361980;color:var(--gold);border-radius:10px}.cteam b{color:#ffce69}
+#club .seasonbar h2{font-size:1.33rem}
+@media(max-width:820px){.resultsgrid{grid-template-columns:1fr}.ctabs.sub button{font-size:.83rem}.ctabs.sub svg{display:none}}
+@media(max-width:600px){.leaguefig strong{font-size:1.23rem}.leaguefig{gap:2px}.cteam,.cteam.cthead{font-size:.77rem;padding:12px 0;grid-template-columns:minmax(0,1fr) 7% 13% 15% 15%;gap:3px}.seasonbar{align-items:center}#club .seasonbar h2{font-size:1.04rem}#club .seasonbar select{font-size:.92rem;padding:7px;max-width:46%;height:41px}
+.ctabs.sub button{font-size:.77rem;line-height:1.15;padding:5px 2px}.ctabs.sub button:first-child{flex:1.15}.ctabs.sub button:last-child{flex:.72}#club .seasonhero p{font-size:.8rem}.cteam b{font-weight:950}.leaguefig small{font-size:.68rem!important}}
