@@ -1,7 +1,5 @@
 // Members-only, read-only league lookup. No caller-controlled URLs or bearer tokens.
-const origin='https://goko1433.github.io'
-const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'apikey, content-type, x-arena','Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Max-Age':'3600','Vary':'Origin','Cache-Control':'no-store'}
-const reply=(data:object,status=200)=>Response.json(data,{status,headers:cors})
+const origins=new Set(['https://goko1433.github.io','https://clashtakipzl.github.io'])
 const valid=(t:string)=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t)
 const enc=encodeURIComponent
 const memo=new Map<string,{until:number,body:object}>()
@@ -36,7 +34,10 @@ async function activeMember(session:string){
  return (await r.json())===true
 }
 export async function ranked(req:Request){
- if(req.headers.get('origin')!==origin)return reply({error:'origin'},403)
+ const origin=req.headers.get('origin')||''
+ if(!origins.has(origin))return Response.json({error:'origin'},{status:403,headers:{'Cache-Control':'no-store','Vary':'Origin'}})
+ const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'apikey, content-type, x-arena','Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Max-Age':'3600','Vary':'Origin','Cache-Control':'no-store'}
+ const reply=(data:object,status=200)=>Response.json(data,{status,headers:cors})
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors})
  if(req.method!=='GET')return reply({error:'method'},405)
  const key=req.headers.get('apikey')

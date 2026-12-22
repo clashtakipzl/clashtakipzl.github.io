@@ -1,12 +1,11 @@
 // Browser clients never receive the service key, clash token or stored password verifiers.
-const base=Deno.env.get('SUPABASE_URL')!, origin='https://goko1433.github.io'
+const base=Deno.env.get('SUPABASE_URL')!
+const origins=new Set(['https://goko1433.github.io','https://clashtakipzl.github.io'])
 const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default
 const relay=Deno.env.get('COC_ROYALEAPI_TOKEN')||Deno.env.get('coc_royaleapi_token')
 const token=(relay||Deno.env.get('COC_TOKEN')||'').trim().replace(/^Bearer\s+/i,'')
 const apiHost=relay?'https://cocproxy.royaleapi.dev':'https://api.clashofclans.com'
-const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'apikey, content-type, x-arena','Access-Control-Allow-Methods':'OPTIONS, POST','Access-Control-Max-Age':'3600','Cache-Control':'no-store','Vary':'Origin'}
 type Row=Record<string,any>
-const send=(body:Row,status=200)=>Response.json(body,{status,headers:cors})
 const valid=(t:unknown)=>typeof t==='string'&&/^#[0289PYLQGRJCUV]{3,15}$/.test(t)
 const enc=encodeURIComponent
 async function db(req:Row){
@@ -120,7 +119,10 @@ async function clan(req:Row){
  log:(log.items||[]).map((x:Row)=>({end:x.endTime,result:x.result,size:x.teamSize,us:summary(x.clan),them:summary(x.opponent),league:!x.opponent?.tag||x.isLeagueWar}))}
 }
 Deno.serve(async(req:Request)=>{
- if(req.headers.get('origin')!==origin)return send({error:'denied'},403)
+ const origin=req.headers.get('origin')||''
+ if(!origins.has(origin))return Response.json({error:'denied'},{status:403,headers:{'Cache-Control':'no-store','Vary':'Origin'}})
+ const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'apikey, content-type, x-arena','Access-Control-Allow-Methods':'OPTIONS, POST','Access-Control-Max-Age':'3600','Cache-Control':'no-store','Vary':'Origin'}
+ const send=(body:Row,status=200)=>Response.json(body,{status,headers:cors})
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors})
  const published=JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')||'{}').default
  if(req.method!=='POST'||!published||req.headers.get('apikey')!==published)return send({error:'denied'},403)
