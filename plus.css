@@ -35,3 +35,9 @@
 #plus-panel progress::-webkit-progress-value{background:linear-gradient(90deg,#da8721,#ffe788)}
 #plus-panel .pro-lead progress{height:9px;margin-top:14px}
 @media(max-width:500px){#plus-panel{padding:15px}#plus-panel .labhead{gap:8px}#plus-panel .pick button{flex-basis:45%}#plus-nav>*{flex:1 0 40%}}
+#pay-alert button{display:block;width:100%;padding:12px;margin:10px 0;color:#ffda82;background:#342b1c;border:1px solid #84652a;border-radius:12px;font-size:.91rem;font-weight:850}
+#plus-panel .pro-note{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.48;margin:12px 0}
+#plus-panel .bank small{display:block;margin:0 0 10px;color:#f8cc73;font-weight:800}
+#plus-panel .bank,#plus-panel .pro-lead,#plus-panel .preview-flow button{margin:12px 0}
+#plus-panel .preview-flow .bank{background:#152539}
+#plus-panel .preview-flow summary{line-height:1.5}

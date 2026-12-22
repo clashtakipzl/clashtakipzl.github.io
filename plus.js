@@ -20,9 +20,26 @@ const portal=(()=>{
  function close(){
   sequence++;panel.removeAttribute('aria-busy');panel.close();panel.replaceChildren();page='';list=[];compare=null;target='';filter='';inFlight=false
  }
+ const noteBox=(title,hint)=>'<label>'+title+'<textarea maxlength="300" rows="2" name="text" placeholder="'+hint+'"></textarea></label>'
+ function inbox(old){
+  const el=$('#pay-alert'),bill=user?.bill
+  const label=boss()&&bill?(bill.reported?bill.reported+' ödeme kontrol bekliyor':bill.asked?bill.asked+' yeni paket talebi':''):
+   !manager()&&bill?.status==='sent'?'Yönetici ödeme bilgilerini gönderdi':''
+  el.hidden=!label||!user?.sales
+  el.innerHTML=el.hidden?'':btn(boss()?'orders':'shop',label+'  ›')
+  const changed=JSON.stringify(old?.bill)!==JSON.stringify(bill)
+  if(changed&&old?.email===user?.email&&bill&&user?.sales){
+   const info=label||(!manager()&&bill.status==='approved'?'Ödemen onaylandı. Paketin açık.':!manager()&&bill.status==='rejected'?'Talebin reddedildi.':'')
+   if(info)toast(info)
+   if(['orders','shop'].includes(page)&&panel.open){
+    if(!inFlight&&!panel.querySelector('input:focus,textarea:focus')&&![...panel.querySelectorAll('input,textarea')].some(el=>el.value))run(page)
+    else $('#pro-err').textContent='Yeni hareket var. Mevcut işlemini bitirip listeyi yenile.'
+   }
+  }
+ }
  function bind(me,fn){
   const prev=level(),old=user
-  user=me;api=fn
+  user=me;api=fn;inbox(old)
   if(!me||old?.email!==me.email||prev!==level()||old?.sales!==me.sales||old?.merchant!==me.merchant){
    close();window.dispatchEvent(new Event('la:access'))
   }
@@ -36,15 +53,30 @@ const portal=(()=>{
   return text('Tek seferlik ödeme • 30 gün • Otomatik yenileme yok. Aynı paket yeniden onaylanırsa 30 gün kalan sürenin sonuna eklenir. Paketler yönetici yetkisi vermez.')+'<div class="pro-plans">'+sel+'</div>'
  }
  function order(row){
-  const own=page==='orders',open=row.priority<3,ready=['sent','reported'].includes(row.status)
+  const own=page==='orders',open=row.priority<3
   const ref=h(row.id.slice(0,8).toUpperCase()),id='data-id="'+h(row.id)+'"'
   return '<article class="recipe"><div class="labcaption"><b>'+h(plans[row.tier][0])+' · '+row.amount+' TL</b>'+chip(state[row.status])+'</div>'+
    (own?text(row.name+' · '+row.email):'')+text('Talep '+ref+' · '+time(row.created))+
    (row.ends?text('Erişim dönemi '+time(row.starts)+' – '+time(row.ends)):'')+
-   (row.iban?'<div class="bank"><b>'+h(row.recipient)+'</b><code>'+h(row.iban)+'</code>'+text('Havale açıklamasına '+ref+' yazılmalı.')+btn('copy','IBAN’ı kopyala','soft',id)+'</div>':'')+
+   (row.iban?'<div class="bank"><small>'+h(own?'Gönderdiğin özel mesaj':'Ana yöneticiden özel mesaj')+(row.replied?' · '+time(row.replied):'')+'</small>'+(row.message?'<p class="pro-note">'+h(row.message)+'</p>':'')+'<b>'+h(row.recipient)+'</b><code>'+h(row.iban)+'</code>'+text('Havale açıklamasına '+ref+' yazılmalı.')+btn('copy','IBAN’ı kopyala','soft',id)+'</div>':'')+
+   (row.status==='reported'?'<div class="pro-lead"><strong>'+h(own?'Üye ödeme yaptığını bildirdi':'Bildirimin ana yöneticiye ulaştı')+'</strong>'+(row.reported?text(time(row.reported)):'')+(row.response?'<p class="pro-note">'+h(row.response)+'</p>':'')+text(own?'Paket henüz açılmadı. Tutarı ve açıklama kodunu bankandan doğrula.':'Banka kontrolü ve yönetici onayı bekleniyor.')+'</div>':'')+
    (open&&user.sales?'<div class="pro-row">'+(own?
-    (row.status==='asked'?form('send',input('recipient','Hesap sahibi',100,'minlength="3" autocomplete="off"')+input('iban','Türkiye IBAN',50,'placeholder="TR…" autocomplete="off"'),'Özel yanıt gönder',row.id):btn('approve','Ödeme geldi · Onayla','gold',id))+btn('reject','Reddet','soft',id):
-    (row.status==='sent'?btn('report','Havaleyi yaptım','gold',id):'')+(row.status!=='reported'?btn('cancel','Talebi iptal et','soft',id):''))+'</div>':'')+'</article>'
+    (row.status==='asked'?form('send',input('recipient','Hesap sahibi',100,'minlength="3" autocomplete="off"')+input('iban','Türkiye IBAN',50,'placeholder="TR…" autocomplete="off"')+noteBox('Üyeye özel mesaj','Örn. Havale açıklamasına talep kodunu ekle.')+text('Yalnızca bu üye ve sen göreceksiniz. Mesajlar ve IBAN talep kapanınca silinir.'),'IBAN ve mesajı gönder',row.id):btn('approve','Ödeme geldi · Onayla','gold',id))+btn('reject','Reddet','soft',id):
+    (row.status==='sent'?form('report',noteBox('Yöneticiye not (isteğe bağlı)','Örn. Havale saati. Parola veya kart bilgisi yazma.')+text('Bildirimin sadece ana yöneticiye iletilir. Talep kapanınca mesaj silinir.'),'Ödemeyi yaptım · Bildir',row.id):'')+(row.status!=='reported'?btn('cancel','Talebi iptal et','soft',id):''))+'</div>':'')+'</article>'
+ }
+ function preview(){
+  return '<details class="preview-flow"><summary>Özel mesaj ve havale akışını dene</summary>'+
+   text('Sadece önizleme. Örnek kullanıcıya gerçek mesaj gönderilmez. IBAN, ödeme veya paket kaydı oluşturulmaz.')+
+   '<div id="pro-example">'+chip('Örnek talep · Köy · 100 TL')+'<div class="bank"><b>Alıcı · Örnek hesap</b><code>TR•• •••• •••• •••• •••• •••• ••</code></div>'+
+   noteBox('Örnek yönetici mesajı','Havale açıklamasına talep kodunu ekle.')+btn('example-send','Üyenin göreceği yanıtı göster','gold')+'</div></details>'
+ }
+ function tryExample(k){
+  const block=$('#pro-example')
+  if(!boss()||user.sales||page!=='orders'||!block)return
+  const note=h(block.querySelector('textarea')?.value.trim()||'')
+  if(k==='example-send')block.innerHTML=chip('Üye ekranı · Örnek')+'<div class="bank"><b>Ana yöneticiden mesaj</b><p class="pro-note">'+(note||'Havale açıklamasına talep kodunu ekle.')+'</p><code>TR•• •••• •••• •••• •••• •••• ••</code></div>'+noteBox('Yöneticiye not','Örnek havale saati')+btn('example-report','Ödemeyi yaptım · Örnek bildirim','gold')
+  if(k==='example-report')block.innerHTML=chip('Yönetici ekranı · Örnek')+'<div class="pro-lead"><b>1 ödeme kontrol bekliyor</b><p class="pro-note">'+(note||'Üye ödeme yaptığını bildirdi.')+'</p>'+text('Köy paketi · 100 TL. Gerçek taleplerde önce banka hareketini doğrula.')+'</div>'+btn('example-confirm','Örnek onay','gold')
+  if(k==='example-confirm')block.innerHTML=chip('Örnek akış tamamlandı')+text('Gerçek onayda üyeye 30 günlük erişim tanımlanır. Bu denemede hiçbir üyelik değişmedi.')+btn('refresh','Kapat')
  }
  function payment(data){
   list=data.orders
@@ -53,7 +85,7 @@ const portal=(()=>{
    (data.until?'Aktif paket • '+plans[data.level][0]+' · '+time(data.until)+' tarihine kadar':'Ücretsiz lig takibi')+' • Talebinin yanıtını burada görebilirsin. Ödemeyi yönetici kontrol edip onaylar.'
   out().innerHTML='<div class="pro-lead">'+text(status)+'</div>'+
     (own&&data.enabled?'<details><summary>Paketler</summary>'+summary()+'</details>':'')+
-    (own&&!data.enabled?summary():'')+
+    (own&&!data.enabled?preview()+summary():'')+
     '<div class="labcaption"><h3>'+(own?'Ödeme talepleri':'Taleplerim')+'</h3>'+btn('refresh','Yenile')+'</div>'+
     (list.length?list.map(order).join(''):text('Henüz talep yok.'))+(!own?summary():'')
  }
@@ -139,6 +171,7 @@ const portal=(()=>{
   if(f.dataset.id)b.id=f.dataset.id
   if(b.th)b.th=Number(b.th)
   if(b.tag){b.tag=normalize(b.tag);if(!valid(b.tag))return warning('Oyuncu etiketini kontrol et.')}
+  if(f.dataset.op==='report'&&!confirm('Havaleyi yaptığını ana yöneticiye bildirmek istiyor musun?'))return
   if(f.dataset.op==='send'&&!confirm('Bu IBAN ve hesap adı yalnızca talep sahibine gönderilsin mi?'))return
   run(f.dataset.op,b)
  })
@@ -161,6 +194,7 @@ const portal=(()=>{
   if(!panel.open||!panel.contains(el))return
   if(k==='exit'){close();return}
   if(inFlight||!available(page))return
+  if(k.startsWith('example-')){tryExample(k);return}
   if(k==='refresh'){run(page);return}
   if(k==='th'){filter=v;layouts();return}
   if(k==='kind'){filter=v;village();return}
@@ -174,7 +208,7 @@ const portal=(()=>{
   if(k==='copy'){
    try{await navigator.clipboard.writeText(obj.iban);el.textContent='Kopyalandı'}catch{warning('IBAN metnine basılı tutarak kopyalayabilirsin.')}return
   }
-  const verify={reject:'Talebi reddetmek istiyor musun?',cancel:'Ödeme yapmadıysan talebi iptal etmek istiyor musun?',report:'Havaleyi yaptığını yöneticiye bildirmek istiyor musun?',approve:obj.email+' için '+obj.amount+' TL banka hesabına geçti mi? Onaylarsan 30 günlük erişim tanımlanacak.',deleteLayout:'Bu düzeni seçkiden kaldırmak istiyor musun?'}
+  const verify={reject:'Talebi reddetmek istiyor musun?',cancel:'Ödeme yapmadıysan talebi iptal etmek istiyor musun?',approve:obj.email+' için '+obj.amount+' TL banka hesabına geçti mi? Onaylarsan 30 günlük erişim tanımlanacak.',deleteLayout:'Bu düzeni seçkiden kaldırmak istiyor musun?'}
   if(verify[k]&&confirm(verify[k]))run(k,{id,confirmed:k==='approve'})
  })
  window.addEventListener('la:session',close)

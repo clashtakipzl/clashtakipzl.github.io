@@ -478,7 +478,7 @@ async function pulse(){
  try{
   const x=await api('pulse',{active:!document.hidden},document.hidden)
   if(!me)return
-  const lost=me.helper&&!x.helper,changed=me.level!==x.level||me.sales!==x.sales||me.pending!==x.pending;me=x
+  const lost=me.helper&&!x.helper,changed=me.level!==x.level||me.sales!==x.sales||me.pending!==x.pending||JSON.stringify(me.bill)!==JSON.stringify(x.bill);me=x
   if(!lost&&changed){updateTop();if(!root.hidden){const nav=$('#plus-nav');if(nav)nav.outerHTML=portal.nav()}}
   if(lost){drop();updateTop();if(!root.hidden)go('account');toast('Erişim sona erdi')}
  }catch(e){if(!token)warn(e.message)}
@@ -486,7 +486,8 @@ async function pulse(){
 document.addEventListener('visibilitychange',pulse)
 window.addEventListener('pageshow',e=>{if(e.persisted)pulse()})
 window.addEventListener('pagehide',()=>{if(token)api('pulse',{active:false},true).catch(()=>{})})
-setInterval(()=>{if(!document.hidden)pulse()},45000)
+let pulseStep=0
+setInterval(()=>{pulseStep=(pulseStep+1)%3;if(!document.hidden&&(me?.sales||!pulseStep))pulse()},15000)
 setInterval(()=>{if(me?.owner&&!document.hidden&&!root.hidden&&screen==='admin'&&Date.now()-memberTime>26000)refreshM()},30000)
 root.addEventListener('submit',async ev=>{
  ev.preventDefault()

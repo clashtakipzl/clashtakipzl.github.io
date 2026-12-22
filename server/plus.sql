@@ -10,7 +10,7 @@ create table arena.orders(
  tier smallint not null check(tier between 1 and 3),
  amount int generated always as (case tier when 1 then 50 when 2 then 100 else 200 end) stored,
  status text not null default 'asked' check(status in ('asked','sent','reported','approved','rejected','cancelled')),
- iban text, recipient text, created timestamptz not null default now(), replied timestamptz, reported timestamptz,
+ bank_message text, payment_message text, iban text, recipient text, created timestamptz not null default now(), replied timestamptz, reported timestamptz,
  resolved timestamptz, reviewer uuid references arena.people(id), starts timestamptz, ends timestamptz,
  check((status='approved')=(starts is not null and ends is not null)),
  check ((status in ('sent','reported'))=(iban is not null and recipient is not null)));
@@ -66,6 +66,11 @@ begin
  select * into active_order from arena.orders where person=who.id and status='approved' and starts<=now() and ends>now() order by ends desc limit 1;
  if act<>'plus' then
   return payload || jsonb_build_object('level',lvl,'sales',selling,'merchant',boss,'until',active_order.ends,
+   'bill',case when selling and boss then (select jsonb_build_object(
+      'asked',count(*) filter(where status='asked'),'reported',count(*) filter(where status='reported'),
+      'last',max(coalesce(reported,created))) from arena.orders where status in ('asked','reported'))
+     when selling and not manager then (select jsonb_build_object('status',status,'last',coalesce(resolved,reported,replied,created))
+       from arena.orders where person=who.id order by created desc limit 1) end,
    'pending',case when boss then (select count(*) from arena.orders where status in ('asked','sent','reported')) else 0 end);
  end if;
  if not arena.allowed('plus'||who.id,42,'1 minute') then return '{"error":"slow"}';end if;
@@ -87,25 +92,27 @@ begin
   elsif op not in ('orders','shop') then
    select * into ord from arena.orders where id=oid and (boss or person=who.id) for update;
    if not found then return no;end if;
+   if op in ('send','report') and length(coalesce(msg,''))>300 then return bad;end if;
    if op='send' and ord.status='asked' then
     acc:=upper(regexp_replace(req->>'iban','[[:space:]]','','g'));dest:=trim(req->>'recipient');
     if coalesce(acc,'') !~ '^TR[0-9]{24}$' or length(coalesce(dest,'')) not between 3 and 100
      then return '{"error":"iban"}';end if;
     if mod((substr(acc,5)||'2927'||substr(acc,3,2))::numeric,97)<>1 then return '{"error":"iban"}';end if;
-    update arena.orders set status='sent',iban=acc,recipient=dest,replied=now(),reviewer=who.id where id=oid;
+    update arena.orders set status='sent',bank_message=nullif(msg,''),iban=acc,recipient=dest,replied=now(),reviewer=who.id where id=oid;
    elsif op='report' and ord.status='sent' then
-    update arena.orders set status='reported',reported=now() where id=oid;
+    update arena.orders set status='reported',payment_message=nullif(msg,''),reported=now() where id=oid;
    elsif op='approve' and ord.status in ('sent','reported') and req->>'confirmed'='true' then
     select greatest(now(),max(ends)) into ord.starts from arena.orders where person=ord.person and status='approved';
-    update arena.orders set status='approved',iban=null,recipient=null,resolved=now(),reviewer=who.id,
+    update arena.orders set status='approved',iban=null,recipient=null,bank_message=null,payment_message=null,resolved=now(),reviewer=who.id,
      starts=ord.starts,ends=ord.starts+interval '720 hours' where id=oid;
    elsif (op='reject' and ord.status in ('asked','sent','reported')) or (op='cancel' and ord.status in ('asked','sent')) then
-    update arena.orders set status=case when boss then 'rejected' else 'cancelled' end,iban=null,recipient=null,
+    update arena.orders set status=case when boss then 'rejected' else 'cancelled' end,iban=null,recipient=null,bank_message=null,payment_message=null,
       resolved=now(),reviewer=case when boss then who.id else reviewer end where id=oid;
    else return '{"error":"order_state"}';end if;
   end if;
   select jsonb_agg(to_jsonb(v) order by v.priority,v.created desc) into rows from (
    select o.id,o.status,o.amount,o.tier,o.created,o.replied,o.reported,o.resolved,o.starts,o.ends,
+     case when selling then o.bank_message end as message,case when selling then o.payment_message end as response,
      case when selling then o.iban end as iban,case when selling then o.recipient end as recipient,
      case when boss then m.nickname end as name, case when boss then m.email end as email,
      case o.status when 'reported' then 0 when 'asked' then 1 when 'sent' then 2 else 3 end as priority
