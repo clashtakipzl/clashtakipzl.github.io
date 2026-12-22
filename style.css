@@ -41,7 +41,7 @@ input{width:100%;outline:none}form input{color:white;font-weight:800;height:100%
 h2{font-size:1.3rem;font-weight:900;letter-spacing:-.5px;display:flex;align-items:center;gap:11px}
 .league h2{font-size:1.45rem;flex-wrap:wrap;row-gap:3px}
 .sample{background:#302943;color:#d4b4ff;border:1px solid #504162;font-size:.75rem;font-weight:800;border-radius:7px;padding:3px 8px;letter-spacing:.1px}
-.muted,.stat small,.identity small,.attacks small,.event small,#pages,.empty,.past small,.details small,.saved small{color:var(--muted);font-weight:650;font-size:.88rem}
+.muted,.stat small,.identity small,.attacks small,.defenses small,.event small,#pages,.empty,.past small,.details small,.saved small{color:var(--muted);font-weight:650;font-size:.88rem}
 .muted{margin-top:4px;gap:7px;flex-wrap:wrap}.muted b{color:#f3f6ff}.fav{padding:3px}.marked svg,.event .result svg,.score svg,.gain svg{fill:currentColor}
 .stat{gap:14px;padding-left:clamp(12px,2.2vw,34px);border-left:1px solid #303643}
 .stat small,.stat b,.saved small,.details small{display:block}.stat b{margin-top:3px;font-size:1.1rem;font-weight:900}
@@ -52,7 +52,7 @@ h2{font-size:1.3rem;font-weight:900;letter-spacing:-.5px;display:flex;align-item
 .panelhead{padding:18px 22px;min-height:75px}
 .panelhead h2 svg{width:23px;height:23px;stroke-width:2.3}.stream .panelhead h2 svg{color:var(--green)}
 .actions{gap:9px}.filter svg:last-child{width:15px}
-.row{display:grid;grid-template-columns:10% 34% 17% 15% 24%;align-items:center;width:100%;gap:0;text-align:left;padding:0 14px;font-weight:800;font-size:.97rem}
+.row{display:grid;grid-template-columns:8% 29% 14% 13% 15% 21%;align-items:center;width:100%;gap:0;text-align:left;padding:0 14px;font-weight:800;font-size:.97rem}
 .general .row{grid-template-columns:12% 48% 17% 23%}
 .thead{height:43px;background:#10151f;color:var(--muted);border-block:1px solid #242b38}
 .thead button{justify-content:flex-start;font-size:.85rem;font-weight:750;gap:5px;min-height:40px}
@@ -68,7 +68,7 @@ h2{font-size:1.3rem;font-weight:900;letter-spacing:-.5px;display:flex;align-item
 .crest{--c:#9262ff;flex:none;width:32px;height:36px;display:grid;place-items:center;position:relative;isolation:isolate;background:linear-gradient(135deg,#fff7c2 6%,#ebad46 50%,#ba6b30 54%,#ffdd76);clip-path:polygon(50% 0,98% 15%,94% 65%,80% 82%,50% 100%,20% 82%,6% 65%,2% 15%);color:white}
 .crest:before{content:"";position:absolute;inset:3px;clip-path:inherit;background:linear-gradient(120deg,#ffffff42,transparent 50%,#0003 50%,#0007),var(--c);z-index:-1}.crest svg{stroke-width:2.5}
 .c1{--c:#2987ef}.c2{--c:#ec4341}.c3{--c:#20b682}.c4{--c:#ed773d}.c5{--c:#535868}.c6{--c:#b02aa3}
-.score{gap:7px}.attacks small{font-size:.91rem}
+.score{gap:7px}.attacks small,.defenses small{font-size:.91rem}
 .chance{display:flex;align-items:center;gap:11px;font-weight:900}.chance>span:first-child{min-width:52px}
 .mid{color:#ffca5b}.low,.loss{color:var(--red)}
 .bar{flex:1;max-width:76px;height:6px;border-radius:8px;background:#303748;overflow:hidden}.bar i{display:block;height:100%;border-radius:inherit;background:currentColor}
@@ -115,7 +115,7 @@ dialog::backdrop{background:#04060cbf;backdrop-filter:blur(5px)}
 form{margin-top:24px;width:100%;height:49px;gap:6px}form label{gap:3px;padding:0 8px;background:#0d1322f5;border-radius:10px}form input{font-size:16px}form input::placeholder{font-size:.86rem}form label .ico{width:17px}form .gold{font-size:.9rem;gap:6px;padding:0 13px;border-radius:10px}form .gold svg{width:16px}
 #summary{grid-template-columns:1fr 1fr 1.35fr;padding:10px 13px 14px;margin-bottom:13px;border-radius:14px}.league{grid-column:1/-1;gap:12px;padding-bottom:9px;border-bottom:1px solid var(--border);margin-bottom:11px}.league img{height:60px;width:65px}.league h2{font-size:1.15rem;gap:8px}.muted{gap:5px;margin-top:3px}.stat{padding-left:10px;justify-content:center}.stat.win{border:0;padding-left:0;justify-content:flex-start}.stat b{font-size:.9rem;letter-spacing:-.25px;margin-top:2px}.stat small{font-size:.75rem}.remaining{padding-left:7px}.remaining b{font-size:.85rem}
 #tabs{margin:8px 0 12px;gap:0}#tabs button{font-size:.95rem;flex:1;height:44px}.panel{border-radius:14px}.panelhead{padding:12px;min-height:58px}.panelhead h2{font-size:1.07rem;gap:7px}.panelhead h2 svg{width:19px}.actions{gap:5px}.filter{padding:0 8px;font-size:.8rem;gap:3px}.filter svg:first-child{display:none}.filter span{max-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row{padding:0 3px;grid-template-columns:11% 33% 18% 16% 22%;font-size:.88rem}.thead button{font-size:.75rem;gap:1px}.thead button:not(.sorted) svg,.crest{display:none}.thead{height:38px}.thead button{min-height:34px}.entry{height:60px}.score{gap:4px}.entry .score svg{width:13px}.chance{display:block;font-size:.85rem}.bar{display:block;height:4px;width:83%;margin-top:4px}.identity small{font-size:.75rem}.attacks small{font-size:.79rem}.r1,.r2,.r3{height:24px;width:23px;font-size:.82rem}
+.row{padding:0 3px;grid-template-columns:9% 27% 13% 14% 17% 20%;font-size:.88rem}.thead button{font-size:.75rem;gap:1px}.thead button:not(.sorted) svg,.crest{display:none}.thead{height:38px}.thead button{min-height:34px}.entry{height:60px}.score{gap:4px}.entry .score svg{width:13px}.chance{display:block;font-size:.85rem}.bar{display:block;height:4px;width:83%;margin-top:4px}.identity small{font-size:.75rem}.attacks small,.defenses small{font-size:.79rem}.r1,.r2,.r3{height:24px;width:23px;font-size:.82rem}
 .event{margin:0 12px;gap:6px;min-height:68px}.eventicon{width:31px;height:32px}.event .gain{font-size:.83rem;min-width:42px}.event b{font-size:.88rem}.event small{font-size:.75rem}.result svg{width:11px}#feedtabs:not(:empty){margin:0 12px 4px}
 .notice,#message:not(:empty){padding:12px;flex-wrap:wrap;font-size:.88rem;gap:8px}.notice div{flex-basis:85%}.notice button{flex:1}#pages{padding:12px;font-size:.82rem}#pages>div{gap:6px}#modal{padding:16px}.details small{font-size:.8rem}
 }
@@ -176,3 +176,30 @@ form{margin-top:24px;width:100%;height:49px;gap:6px}form label{gap:3px;padding:0
 @media(max-width:360px){.zones>div{padding:10px}.zones b{font-size:1rem}#person .event .eventicon{display:none}#person .event{grid-template-columns:minmax(0,1fr) auto auto}.zones small{padding-left:0}}
 
 #coverage:not(:empty){margin:10px 20px;color:var(--muted);font-size:.83rem;text-align:center}
+
+/* Weekly league counts */
+#ranking .attacks,#ranking .defenses{white-space:nowrap;font-variant-numeric:tabular-nums}
+#ranking .defenses{color:#a9ccff}
+#ranking .thead .sorted{color:var(--gold)}
+@media(min-width:931px) and (max-width:1100px){
+ #ranking .thead button{font-size:.79rem;gap:2px}
+ #ranking .thead button:not(.sorted) svg{display:none}
+}
+@media(max-width:900px){
+ #overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #overview button{grid-column:1/-1}
+}
+@media(max-width:530px){
+ #ranking .row{grid-template-columns:9% minmax(0,1fr) 13% 14% 17% 19%}
+ #ranking .score svg{display:none}
+ #ranking .thead button{position:relative;white-space:nowrap;font-size:clamp(.66rem,3vw,.78rem);gap:0}
+ #ranking .thead .sorted svg{display:block;position:absolute;bottom:0;left:calc(50% - 5px);width:10px;height:10px}
+ #ranking .thead button:not(:first-child){justify-content:center}
+ #ranking .score,#ranking .attacks,#ranking .defenses,#ranking .chance{text-align:center;justify-content:center}
+ #ranking .bar{margin-inline:auto}
+ #ranking .identity{padding-right:2px}
+ #ranking .entry{font-size:clamp(.76rem,3.65vw,.91rem)}
+ #ranking .chance{font-size:clamp(.72rem,3.45vw,.88rem)}
+ #ranking .attacks small,#ranking .defenses small{font-size:.87em}
+ #ranking .identity small{font-size:.83em}
+}

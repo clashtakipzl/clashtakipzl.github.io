@@ -9,7 +9,7 @@ type Row=Record<string,any>
 const valid=(t:unknown)=>typeof t==='string'&&/^#[0289PYLQGRJCUV]{3,15}$/.test(t)
 const enc=encodeURIComponent
 async function db(req:Row){
- const res=await fetch(base+'/rest/v1/rpc/'+(['login','signup','pulse','unlock','lock','resume','recover','change','plus'].includes(req.action)?'la_portal':'la_request'),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({req}),signal:AbortSignal.timeout(12000)})
+ const res=await fetch(base+'/rest/v1/rpc/la_console',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({req}),signal:AbortSignal.timeout(12000)})
  if(!res.ok){console.error('rpc',res.status,(await res.json().catch(()=>({}))).code);throw Error('storage')}
  return await res.json()
 }
@@ -52,7 +52,7 @@ async function archived(path:string):Promise<Row|null>{
 }
 async function clan(req:Row){
  const t=req.tag,path='clans/'+enc(t)
- const permit=await db({...req,action:'permit'})
+ const permit=await db({...req,source:req.action,action:'permit'})
  if(!permit.ok)return permit
  if(req.action==='season'){
   const info=await api(path)
@@ -130,7 +130,7 @@ Deno.serve(async(req:Request)=>{
   const raw=await req.text()
   if(raw.length>12000)return send({error:'invalid'})
   const b=JSON.parse(raw),action=b.action
-  if(!['plus','login','signup','recover','resume','change','logout','pulse','members','preferences','signout_member','unlock','lock','block','rotate','clan','past','season','round','save','history'].includes(action))return send({error:'invalid'})
+  if(!['ban','unban','delete_member','plus','login','signup','recover','resume','change','logout','pulse','members','preferences','signout_member','unlock','lock','block','rotate','clan','past','season','round','save','history'].includes(action))return send({error:'invalid'})
   const session=req.headers.get('x-arena')||''
   if(!['login','signup','recover'].includes(action)&&!/^[a-f0-9]{64}$/.test(session))return send({error:'expired'})
   const addr=req.headers.get('x-forwarded-for')?.split(',')[0]||'shared'
@@ -174,7 +174,7 @@ Deno.serve(async(req:Request)=>{
    if(![...p.favs,...p.recent].every(x=>x&&valid(x.tag)&&typeof x.name==='string'))return send({error:'invalid'})
    payload.prefs={player:p.player,clan:p.clan,interval:p.interval,favs:clean(p.favs),recent:clean(p.recent)}
   }
-  if(action==='signout_member'&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(b.id))return send({error:'invalid'})
+  if(['ban','unban','delete_member','signout_member'].includes(action)&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(b.id))return send({error:'invalid'})
   if(action==='block'){
    if(typeof b.blocked!=='boolean'||!/^[0-9a-f-]{36}$/.test(b.id))return send({error:'invalid'})
    payload.blocked=b.blocked

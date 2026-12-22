@@ -13,6 +13,22 @@ await exec('create schema extensions;create extension pgcrypto with schema exten
 await exec(sql('arena.sql'))
 for(const k of 'abcd')await exec("insert into arena.people(email,nickname,passhash,owner,helper,session_hash,expires) values('"+k+"@example.invalid','test','unused',"+(k==='a')+","+(k==='b')+",encode(extensions.digest('"+id(k)+"','sha256'),'hex'),now()+interval '1 hour')")
 await exec(sql('plus.sql'))
+await exec(sql('activity.sql'))
+const consoleCall=async(k,action,fields={})=>(await db.query('select public.la_console($1) value',[JSON.stringify({ip:'test',session:id(k),action,...fields})])).rows[0].value
+const meter=async(k,kind)=>(await db.query('select public.la_read_level($1,$2) level',[id(k),kind])).rows[0].level
+await exec("update arena.people set passhash=extensions.crypt('qa-check',extensions.gen_salt('bf',4)) where owner")
+assert.equal(await meter('b','league'),3)
+assert.equal(await meter('c','league'),0)
+assert.equal(await meter('c','league'),0)
+assert.equal((await consoleCall('c','members')).error,'forbidden')
+assert.equal((await consoleCall('b','members')).error,'forbidden')
+const members=(await consoleCall('a','members')).members
+const get=k=>members.find(m=>m.email===k+'@example.invalid')
+assert.equal(get('c').usage[0].today,2)
+assert.equal(get('c').usage[0].hits,2)
+assert.equal((await consoleCall('a','ban',{id:get('a').id})).error,'restricted')
+assert.equal((await consoleCall('b','ban',{id:get('c').id})).error,'restricted')
+assert.equal((await consoleCall('c','resume')).level,0)
 for(const k of 'abcd'){
  const res=await call(k,null,{action:'resume'})
  assert.equal(res.level,'ab'.includes(k)?3:0)
@@ -75,4 +91,15 @@ for (const tier of [1,2]){
  assert.equal((await call(tier===1?'a':'d',tier===1?'reject':'cancel',{id:o.id})).orders.find(x=>x.id===o.id).status,tier===1?'rejected':'cancelled')
 }
 console.log('OK • Auth, roles, closed shop, prices, private IBAN, approval, expiry, renewal, layouts, history, questions, cancellation')
+const victim={id:get('d').id,email:get('d').email}
+assert.equal((await consoleCall('a','ban',victim)).members.find(m=>m.id===victim.id).banned,true)
+assert.equal(await meter('d','league'),null)
+assert.equal((await consoleCall('d','resume')).error,'expired')
+assert.equal((await consoleCall('d','recover',victim)).error,'login')
+assert.equal((await consoleCall('a','unban',victim)).members.find(m=>m.id===victim.id).banned,false)
+assert.equal((await consoleCall('a','delete_member',{...victim,current:'wrong'})).error,'delete_check')
+assert.equal((await consoleCall('b','delete_member',{...victim,current:'qa-check'})).error,'restricted')
+assert.equal((await consoleCall('a','delete_member',{...victim,current:'qa-check'})).members.length,3)
+assert.equal((await consoleCall('a','delete_member',{id:get('c').id,email:get('c').email,current:'qa-check'})).error,'order_protected')
+console.log('PASS usage, owner restrictions, ban, recovery, unban, protected orders and deletion')
 } catch(e){console.error(e.message,e.where||'',e.stack?.split('\n').filter(x=>x.includes('.test.mjs')).join(''));process.exitCode=1} finally{await db.close()}

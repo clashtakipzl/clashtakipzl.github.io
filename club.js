@@ -13,7 +13,7 @@ function forgetSession(){storeTab(tabKey);storeTab(playerKey)}
 window.addEventListener('la:home',()=>storeTab(playerKey))
 const can=()=>me&&(me.owner||me.helper)&&!me.change
 const label=()=>me?.owner?'Ana yönetici':me?.helper?'Yönetici yardımcısı':'Üye'
-const errors={restricted:'Bu işlem hesabına açık değil.',closed:'Satışlar kapalı.',bad_input:'Form bilgilerini ve bağlantıyı kontrol et.',current_plan:'Aktif paketin bitince farklı bir paket seçebilirsin.',pending_order:'Açık bir talebin var.',iban:'Geçerli bir TR IBAN ve alıcı adı gir.',order_state:'Durum değişti. Listeyi yenile.',quota:'Bu dönemin soru hakkı doldu.',duplicate:'Bu düzen zaten kayıtlı.',denied:'Site bağlantısını kontrol et.',invalid:'Alanları kontrol et. Yeni parola en az 10 karakter, en fazla 72 bayt olmalı.',taken:'Bu e-posta kullanılamıyor.',login:'Giriş bilgilerini veya kurtarma kodunu kontrol et.',gate:'Panel parolası hatalı.',forbidden:'Bu bölüm için yetkin yok.',expired:'Oturum kapandı. Lütfen tekrar giriş yap.',slow:'İstek sınırına ulaştın. Bir süre sonra tekrar dene.',unavailable:'Sunucuya ulaşılamadı. Yeniden dene.',clash:'Supercell şu anda yanıt vermiyor.',missing:'Klan bulunamadı. Oyuncu etiketi yerine klan etiketini gir.',conflict:'Başka bir yönetici kadroyu değiştirdi. Son listeyi yükleyip seçimini yeniden yap.',private:'Klanın savaş günlüğü herkese açık değil.',noRound:'Bu tur için savaş bilgisi henüz yok.',past:'Geçmiş saldırı arşivi şu an yanıt vermiyor.',change:'İlk girişte parolanı yenile.'}
+const errors={delete_check:'Üyenin e-postasını ve kendi yönetici parolanı kontrol et.',order_protected:'Bu hesabın açık veya onaylanmış ödeme kaydı var. Silme kapalı, hesabı yasaklayabilirsin.', restricted:'Bu işlem hesabına açık değil.',closed:'Satışlar kapalı.',bad_input:'Form bilgilerini ve bağlantıyı kontrol et.',current_plan:'Aktif paketin bitince farklı bir paket seçebilirsin.',pending_order:'Açık bir talebin var.',iban:'Geçerli bir TR IBAN ve alıcı adı gir.',order_state:'Durum değişti. Listeyi yenile.',quota:'Bu dönemin soru hakkı doldu.',duplicate:'Bu düzen zaten kayıtlı.',denied:'Site bağlantısını kontrol et.',invalid:'Alanları kontrol et. Yeni parola en az 10 karakter, en fazla 72 bayt olmalı.',taken:'Bu e-posta kullanılamıyor.',login:'Giriş bilgilerini veya kurtarma kodunu kontrol et.',gate:'Panel parolası hatalı.',forbidden:'Bu bölüm için yetkin yok.',expired:'Oturum kapandı. Lütfen tekrar giriş yap.',slow:'İstek sınırına ulaştın. Bir süre sonra tekrar dene.',unavailable:'Sunucuya ulaşılamadı. Yeniden dene.',clash:'Supercell şu anda yanıt vermiyor.',missing:'Klan bulunamadı. Oyuncu etiketi yerine klan etiketini gir.',conflict:'Başka bir yönetici kadroyu değiştirdi. Son listeyi yükleyip seçimini yeniden yap.',private:'Klanın savaş günlüğü herkese açık değil.',noRound:'Bu tur için savaş bilgisi henüz yok.',past:'Geçmiş saldırı arşivi şu an yanıt vermiyor.',change:'İlk girişte parolanı yenile.'}
 async function api(action,body={},keepalive=false){
  const key=token,ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),33000)
  let x
@@ -114,18 +114,38 @@ function accountPage(){
  ${shortcuts(settings.recent)||'<p>Henüz kayıtlı arama yok.</p>'}
  </section></div>`
 }
+let memberPage=0,memberSize=6,memberEpoch=0
+const category={league:'Lig grubu',group_logs:'Toplu savaş kaydı',player_log:'Oyuncu günlüğü',leaders:'Dünya sıralaması',battles:'Savaş geçmişi',clan:'Klan bilgisi',round:'Lig turu',past:'Klan geçmişi',season:'Lig sezonu',history:'Kadro arşivi',village:'Köy gelişimi',layouts:'Köy düzenleri',questions:'Strateji soruları',shop:'Paketler',members:'Üye yönetimi',orders:'Ödeme yönetimi'}
+const roleName=m=>m.banned?'Yasaklı':m.owner?'Ana yönetici':m.helper?'Yardımcı':m.blocked?'Yardımcı yetkisi kapalı':'Üye'
+const activityName=r=>category[r?.op]||'Kayıt yok'
 function memberActions(m){
- if(!m||!me?.owner||m.owner)return
- show(m.name,`<p>${h(m.email)}</p>
- ${stats([['Son giriş',date(m.login)],['Son görülme',date(m.seen)],['Toplam süre',duration(m.total)],['Kurtarma kodu',m.protected?'Tanımlı':'Yok']])}
- <p>Kayıt · ${date(m.created)}</p>
+ if(!m||!me?.owner)return
+ show(m.name,`<p>${h(m.email)} · ${roleName(m)}</p>
+ ${stats([['Bugünkü istek',pretty(m.today)],['Toplam istek',pretty(m.hits)],['Son görülme',date(m.seen)],['Toplam süre',duration(m.total)]])}
+ <h3>Veri istekleri</h3>
+ ${m.usage.length?'<div class="usegrid"><b>İşlem ve son istek</b><b>Bugün</b><b>Toplam</b>'+m.usage.map(r=>'<span>'+h(activityName(r))+'<small>'+date(r.at)+'</small></span><b>'+pretty(r.today)+'</b><b>'+pretty(r.hits)+'</b>').join('')+'</div>':'<p>Henüz kayıtlı veri isteği yok.</p>'}
+ <p>Kayıt · ${date(m.created)}<br>Son giriş · ${date(m.login)}<br>Kurtarma kodu · ${m.protected?'Tanımlı':'Yok'}</p>
  ${valid(m.player)?link('track:'+m.player,'Ligini aç · '+m.player,'trophy','cnav'):''}
- <div class="ctools">${link('block:'+m.id,m.blocked?'Yardımcı erişimini aç':'Yardımcı erişimini kapat','shield','soft')}
- ${m.sessionOpen?link('kick:'+m.id,'Oturumu sonlandır','x','soft'):''}</div>`)
+ ${m.owner?'':`<div class="ctools">${!m.banned?link('block:'+m.id,m.blocked?'Yardımcı erişimini aç':'Yardımcı erişimini kapat','shield','soft'):''}
+ ${m.sessionOpen?link('kick:'+m.id,'Oturumu sonlandır','x','soft'):''}</div>
+ <div class="ctools">${link((m.banned?'unban:':'ban:')+m.id,m.banned?'Yasağı kaldır':'Hesabı yasakla','shield','soft')}${link('erase:'+m.id,'Hesabı sil','x','soft danger')}</div>`}`)
 }
+popup.addEventListener('submit',async e=>{
+ if(e.target.id!=='erase-user')return
+ e.preventDefault()
+ const f=e.target,submitButton=f.querySelector('[type=submit]'),msg=f.querySelector('[role=alert]')
+ if(!me?.owner||submitButton.disabled)return
+ submitButton.disabled=true;msg.textContent=''
+ const args=Object.fromEntries(new FormData(f))
+ f.elements.current.value=''
+ try{
+  const result=await api('delete_member',{id:f.dataset.uid,email:args.email,current:args.current})
+  membersOnly(result.members);popup.close();popup.innerHTML='';toast('Hesap silindi')
+ }catch(error){msg.textContent=error.message}finally{submitButton.disabled=false}
+})
 
 function drop(){data=null;chosenSeason='';scope='all';sub='cwl';tag='';selected=[];noteText='';revision=0;dirty=false;requests++;loading=false;info='';popup.close();popup.innerHTML=''}
-function clear(){forgetSession();drop();me=null;token='';players=[];target='account';termM='';termP='';memberFilter='all';memberSort='seen';onlineOnly=false;updateTop();home();initPrefs();root.innerHTML=''
+function clear(){forgetSession();drop();me=null;token='';memberPage=0;players=[];target='account';termM='';termP='';memberFilter='all';memberSort='seen';onlineOnly=false;updateTop();home();initPrefs();root.innerHTML=''
  $('#modal').replaceChildren()
  for(const id of ['ranking','feed','overview','pages','statusbox','feedtabs','stamp','coverage'])document.getElementById(id)?.replaceChildren()}
 function hide(){root.hidden=true;landing.hidden=false;document.body.classList.remove('in-club');popup.close();root.innerHTML='';scrollTo(0,0)}
@@ -157,9 +177,9 @@ function go(next){
  <div id="cmsg" role="status"></div><div id="cbody"></div>`
  const out=$('#cbody')
  if(next==='admin'){out.innerHTML=`<div class="ctitle"><div><span class="eyebrow">YÖNETİCİ</span><h1>Üye takibi</h1></div>${link('refreshM','Yenile','refresh-cw','soft')}</div>
- ${portal.nav()}<div id="mstats"></div><div class="cbox"><div class="cbar"><input type="search" id="msearch" placeholder="Ad veya e-posta ara" aria-label="Üye ara" value="${h(termM)}">${link('online',onlineOnly?'Tüm üyeler':'Çevrimiçi','wifi','soft')}</div><div class="mfilters"><select id="memberFilter" aria-label="Üye filtresi">${[['all','Tüm üyeler'],['day','Son 24 saat'],['helper','Yardımcılar'],['blocked','Erişimi kapalı']].map(([k,n])=>`<option value="${k}" ${memberFilter===k?'selected':''}>${n}</option>`).join('')}</select>
- <select id="memberSort" aria-label="Üye sırası">${[['seen','Son görülen'],['total','En uzun süre'],['created','Yeni kayıtlar']].map(([k,n])=>`<option value="${k}" ${memberSort===k?'selected':''}>${n}</option>`).join('')}</select></div><div id="mlist"></div></div>
- <p class="chint">Son 100 saniyede görünür sekmeden sinyal gönderen üyeler çevrimiçi sayılır. Süreler yaklaşık değerlerdir. Saatler Türkiye saatidir.</p>
+ ${portal.nav()}<div id="mstats"></div><div class="cbox"><div class="cbar"><input type="search" id="msearch" placeholder="Ad veya e-posta ara" aria-label="Üye ara" value="${h(termM)}">${link('online',onlineOnly?'Tüm üyeler':'Çevrimiçi','wifi','soft')}</div><div class="mfilters"><select id="memberFilter" aria-label="Üye filtresi">${[['all','Tüm üyeler'],['day','Son 24 saat'],['helper','Yardımcılar'],['banned','Yasaklılar'],['blocked','Yardımcı erişimi kapalı']].map(([k,n])=>`<option value="${k}" ${memberFilter===k?'selected':''}>${n}</option>`).join('')}</select>
+ <select id="memberSort" aria-label="Üye sırası">${[['seen','Son görülen'],['today','Bugünkü istek'],['hits','Toplam istek'],['total','En uzun süre'],['created','Yeni kayıtlar']].map(([k,n])=>`<option value="${k}" ${memberSort===k?'selected':''}>${n}</option>`).join('')}</select></div><div id="mlist"></div><div id="member-pages"></div></div>
+ <p class="chint">İstekler bu güncellemeden itibaren sayılır. Otomatik yenilemeler ve önbellek yanıtları dahildir. Toplu sorgu bir istektir. Oturum kontrolleri sayılmaz. Son 100 saniyede etkin sekmesi olanlar çevrimiçi görünür. Saatler Türkiye saatidir.</p>
  <details class="cbox"><summary>Yardımcı paneli parolasını değiştir</summary><form data-form="rotate">${pw('password','Yeni panel parolası',true)}<p>Bu işlem tüm yardımcı panellerini kilitler. Üye oturumları açık kalır.</p>${submit('Değiştir ve kilitle')}</form></details>`
  drawMembers();refreshM()
  }else if(next==='clan'){clanShell()}
@@ -176,27 +196,47 @@ function go(next){
   ${email?authEmail:''}${next==='recover'?field('code','Kurtarma kodu','text','autocomplete="off" maxlength="32"'):''}
   ${next==='change'?pw('current','Mevcut parola'):''}
   ${next==='login'?pw():pw('password',next==='signup'?'Parola':'Yeni parola',true)}
-  ${next==='signup'?'<p>E-posta giriş adı olarak kullanılır, doğrulama iletisi gönderilmez. Ana yönetici adını, e-postanı, kaydettiğin oyuncu etiketini, bağlantı durumunu ve sitede geçirdiğin süreyi görür. Kaydın ardından kurtarma kodunu sakla.</p>':''}
+  ${next==='signup'?'<p>E-posta giriş adı olarak kullanılır, doğrulama iletisi gönderilmez. Ana yönetici adını, e-postanı, kaydettiğin oyuncu etiketini, bağlantı durumunu ve sitede geçirdiğin süreyi görür. Veri isteklerinin türü, sayısı ve son zamanı da kaydedilir. Kaydın ardından kurtarma kodunu sakla.</p>':''}
   ${submit(title)}</form>
   <div class="cauthlinks">${next==='login'?link('signup','Üye ol')+link('recover','Parolamı unuttum'):email?link('login','Girişe dön'):me.change?'':link('account','Hesabıma dön')}</div>
   </div></div>`
  }
  scrollTo(0,0)
 }
-function membersOnly(rows){players=rows;memberTime=Date.now();drawMembers()}
-async function refreshM(){try{const x=await api('members');if(screen==='admin')membersOnly(x.members||[])}catch(e){warn(e.message)}}
+function membersOnly(rows){
+ memberEpoch++
+ players=(rows||[]).map(m=>{
+  const usage=m.usage||[]
+  return {...m,usage,hits:usage.reduce((n,x)=>n+x.hits,0),today:usage.reduce((n,x)=>n+x.today,0)}
+ })
+ memberTime=Date.now();drawMembers()
+}
+async function refreshM(){
+ const epoch=++memberEpoch
+ try{const x=await api('members');if(epoch===memberEpoch&&screen==='admin'&&me?.owner)membersOnly(x.members)}
+ catch(e){if(epoch===memberEpoch)warn(e.message)}
+}
 const stats=items=>'<div class="cstats">'+items.map(([a,b])=>`<div><small>${h(a)}</small><strong>${h(b)}</strong></div>`).join('')+'</div>'
 function drawMembers(){
  if(!$('#mlist'))return
- $('#mstats').innerHTML=stats([['Üye',players.length],['Çevrimiçi',players.filter(p=>p.online).length],['Yardımcı',players.filter(p=>p.helper).length],['Toplam süre',duration(players.reduce((n,p)=>n+p.total,0))]])
- $('#mlist').innerHTML=players.filter(m=>memberFilter==='all'||(memberFilter==='day'?Date.parse(m.seen)>Date.now()-86400000:m[memberFilter])).sort((a,b)=>memberSort==='total'?b.total-a.total:(Date.parse(b[memberSort])||0)-(Date.parse(a[memberSort])||0)).filter(m=>(!onlineOnly||m.online)&&(m.name+' '+m.email+' '+(m.player||'')).toLocaleLowerCase('tr').includes(termM.toLocaleLowerCase('tr'))).map(m=>`
- <div class="mrow"><div><b><i class="cdot ${m.online?'lit':''}"></i>${h(m.name)}</b><small>${h(m.email)}</small></div>
- <div>${m.online?'Çevrimiçi · '+duration(m.run):'Çevrimdışı'}<small>Son görülme · ${date(m.seen)}</small><small>Son giriş · ${date(m.login)}</small></div>
- <div>${duration(m.total)}<small>Toplam süre</small></div>
- <div>${m.owner?'Yönetici':m.blocked?'Erişim kapalı':m.helper?'Yardımcı':'Üye'}<small>Kayıt · ${date(m.created).split(' ').slice(0,3).join(' ')}</small></div>
- ${!m.owner?link('member:'+m.id,'Üye detayları','chevron-right','soft'):''}</div>`).join('')||'<p>Gösterilecek üye yok.</p>'
+ $('#mstats').innerHTML=stats([['Üye',players.length],['Çevrimiçi',players.filter(p=>p.online).length],['Bugünkü istek',pretty(players.reduce((n,p)=>n+p.today,0))],['Yasaklı',players.filter(p=>p.banned).length]])
+ const matches=players.filter(m=>memberFilter==='all'||(memberFilter==='day'?Date.parse(m.seen)>Date.now()-86400000:m[memberFilter]))
+ .filter(m=>(!onlineOnly||m.online)&&(m.name+' '+m.email+' '+(m.player||'')).toLocaleLowerCase('tr').includes(termM.trim().toLocaleLowerCase('tr')))
+ .sort((a,b)=>['hits','today','total'].includes(memberSort)?b[memberSort]-a[memberSort]:(Date.parse(b[memberSort])||0)-(Date.parse(a[memberSort])||0))
+ const pages=Math.max(1,Math.ceil(matches.length/memberSize))
+ memberPage=Math.min(Math.max(0,memberPage),pages-1)
+ const start=memberPage*memberSize
+ $('#mlist').innerHTML=matches.slice(start,start+memberSize).map(m=>`
+ <button type="button" class="memberline" data-c="member:${m.id}">
+ <span><b><i class="cdot ${m.online?'lit':''}"></i>${h(m.name)}</b><small>${h(m.email)}</small></span>
+ <span class="memberstate ${m.banned?'danger':''}">${roleName(m)}<small>${m.online?'Çevrimiçi · '+duration(m.run):'Son görülme · '+date(m.seen)}</small></span>
+ <span class="mactivity">${h(activityName(m.usage[0]))}<small>${m.usage.length?date(m.usage[0].at):'Henüz istek yok'}</small></span>
+ <span class="requestsum"><b>${pretty(m.today)} / ${pretty(m.hits)}</b><small>Bugün / Toplam</small></span>
+ ${I('chevron-right',16)}</button>`).join('')||'<p>Gösterilecek üye yok.</p>'
+ $('#member-pages').innerHTML=`<small>${matches.length?start+1:0}–${Math.min(matches.length,start+memberSize)} / ${matches.length} üye</small>
+ <div><button data-c="mprev" aria-label="Önceki üyeler" ${memberPage?'':'disabled'}>${I('chevron-left',17)}</button>
+ <span>${memberPage+1} / ${pages}</span><button data-c="mnext" aria-label="Sonraki üyeler" ${memberPage<pages-1?'':'disabled'}>${I('chevron-right',17)}</button></div>`
 }
-
 
 function clanShell(){
  const auto=settings.clan||s.profile?.clanTag
@@ -514,14 +554,14 @@ root.addEventListener('submit',async ev=>{
 })
 root.addEventListener('input',e=>{
  const t=e.target
- if(t.id==='msearch'){termM=t.value;drawMembers()}
+ if(t.id==='msearch'){memberPage=0;termM=t.value;drawMembers()}
  if(t.id==='psearch'){termP=t.value;planRows()}
  if(t.id==='pnote'){noteText=t.value;dirty=true;savedStatus()}
 })
 root.addEventListener('change',e=>{
  const t=e.target
- if(t.id==='memberFilter'){memberFilter=t.value;drawMembers()}
- if(t.id==='memberSort'){memberSort=t.value;drawMembers()}
+ if(t.id==='memberFilter'){memberPage=0;memberFilter=t.value;drawMembers()}
+ if(t.id==='memberSort'){memberPage=0;memberSort=t.value;drawMembers()}
  if(t.id==='seasonpick'){chosenSeason=t.value;scope=chosenSeason;drawClan()}
  if(t.id==='scope'){scope=t.value;warId='';if(knownSeasons().includes(scope))fetchGroup(scope);drawClan()}
  if(t.id==='warpick'){warId=listWars()[+t.value]?.id;drawClan()}
@@ -548,6 +588,23 @@ document.addEventListener('click',async ev=>{
   if(a==='forget'&&confirm('Son aramalar hesabından silinsin mi?')){
    settings.recent=[];if(await syncPrefs()&&screen==='account'&&!root.hidden)go('account');return
   }
+  if(me?.owner&&(a==='mprev'||a==='mnext')){memberPage+=a==='mnext'?1:-1;drawMembers();return}
+  if(me?.owner&&['erase','ban','unban'].includes(a)){
+   const m=players.find(x=>x.id===v&&!x.owner)
+   if(!m)return
+   if(a==='erase'){
+    show('Hesabı kalıcı olarak sil',`<p><b>${h(m.name)} · ${h(m.email)}</b></p><p>Üyelik, kişisel kayıtlar, sorular ve istek geçmişi kalıcı olarak silinecek. Bu işlem geri alınamaz. Aynı adres tekrar kayıt olabilir.</p>
+    <form id="erase-user" data-uid="${m.id}" autocomplete="off">
+    ${field('email','Silinecek üyenin e-postasını yaz','email','autocomplete="off"')}
+    ${field('current','Kendi yönetici parolan','password','autocomplete="current-password" maxlength="72"')}
+    <span role="alert" class="danger"></span><div class="ctools">${link('close','Vazgeç','','soft')}<button type="submit" class="soft danger">Kalıcı olarak sil</button></div></form>`)
+    return
+   }
+   if(!confirm(m.email+(a==='ban'?' hesabı yasaklansın mı? Oturumu kapanacak ve tekrar giriş yapamayacak.':' hesabının yasağı kaldırılsın mı?')))return
+   b.disabled=true
+   try{membersOnly((await api(a,{id:v})).members);popup.close();toast(a==='ban'?'Hesap yasaklandı':'Yasak kaldırıldı')}finally{b.disabled=false}
+   return
+  }
   if(a==='member'){memberActions(players.find(x=>x.id===v));return}
   if(a==='kick'&&me.owner){
    if(confirm('Bu üyenin açık oturumu sonlandırılsın mı?')){membersOnly((await api('signout_member',{id:v})).members);popup.close();toast('Oturum sonlandırıldı')}
@@ -565,7 +622,7 @@ document.addEventListener('click',async ev=>{
   if(a==='copycode'){await navigator.clipboard.writeText($('#rc').textContent);toast('Kurtarma kodu kopyalandı');return}
   if(['account','login','signup','recover','admin','clan','change'].includes(a)){if(a==='account'||a==='clan')target=a;go(a);return}
   if(a==='refreshM')return refreshM()
-  if(a==='online'){onlineOnly=!onlineOnly;b.textContent=onlineOnly?'Tüm üyeler':'Çevrimiçi';drawMembers();return}
+  if(a==='online'){memberPage=0;onlineOnly=!onlineOnly;b.textContent=onlineOnly?'Tüm üyeler':'Çevrimiçi';drawMembers();return}
   if(a==='block'){
    const m=players.find(p=>p.id===v)
    if(m&&confirm(m.name+' için yardımcı erişimi '+(m.blocked?'açılsın mı?':'engellensin mi?'))){membersOnly((await api('block',{id:v,blocked:!m.blocked})).members);popup.close()}

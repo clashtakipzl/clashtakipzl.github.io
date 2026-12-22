@@ -21,14 +21,14 @@ function logList(rows:Item[]=[]){
   trophies:e.trophies,duration:e.duration
  }))
 }
-async function activeMember(session:string){
+async function activeMember(session:string,kind:string){
  const base=Deno.env.get('SUPABASE_URL')
  const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default
  if(!base||!secret)throw Error('unavailable')
- const r=await fetch(base+'/rest/v1/rpc/la_access',{
+ const r=await fetch(base+'/rest/v1/rpc/la_read_level',{
   method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
   headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},
-  body:JSON.stringify({session_token:session})
+  body:JSON.stringify({session_token:session,kind})
  })
  if(!r.ok)throw Error('unavailable')
  const level=await r.json()
@@ -47,11 +47,6 @@ export async function ranked(req:Request){
  const session=req.headers.get('x-arena')||''
  if(!/^[0-9a-f]{64}$/.test(session))return reply({error:'expired'},401)
  if(limited(req))return reply({error:'busy'},429)
- let level=-1
- try{
-  level=await activeMember(session)
-  if(level<0)return reply({error:'expired'},401)
- }catch{return reply({error:'unavailable'},503)}
  // Keep the same URL for successive history batches so mobile browsers can reuse CORS preflight.
  const input=req.method==='POST'?await req.text().catch(()=>''):new URL(req.url).search
  if(!input||input.length>550)return reply({error:'invalid_request'},400)
@@ -63,10 +58,16 @@ export async function ranked(req:Request){
  const relay=(Deno.env.get('COC_ROYALEAPI_TOKEN')||Deno.env.get('coc_royaleapi_token'))?.trim().replace(/^Bearer\s+/i,'')
  const bearer=relay||Deno.env.get('COC_TOKEN')?.trim()
  const status=!bearer?'not_configured':relay?'relay':'direct'
- if(q.get('status')==='1')return reply({configuration:status})
  const host=relay?'https://cocproxy.royaleapi.dev':bearer?'https://api.clashofclans.com':'https://proxy.clashk.ing'
  const batch=q.get('members')?.split(',')||[]
  if(batch.length&&((!scope&&view!=='battles')||batch.length>8||!batch.every(valid)))return reply({error:'invalid_request'},400)
+ const kind=view||(batch.length?'group_logs':scope?'player_log':'league')
+ let level=-1
+ try{
+  level=await activeMember(session,kind)
+  if(level<0)return reply({error:'expired'},401)
+ }catch{return reply({error:'unavailable'},503)}
+ if(q.get('status')==='1')return reply({configuration:status})
  const cacheId=view==='leaders'?'leaders':view==='battles'?'battles|'+tag:[tag,scope,season,batch.join(',')].join('|')
  const old=memo.get(cacheId)
  if(view!=='battles'&&!batch.length&&old&&old.until>Date.now()&&q.get('fresh')!=='1')return reply(old.body)

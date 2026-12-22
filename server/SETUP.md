@@ -43,3 +43,9 @@ Mevcut kurulumda ana yönetici oluşturulduktan sonra bir kez `plus.sql` uygulan
 Satış varsayılan olarak kapalıdır. GitHub Pages alanları mağaza yapılandırmasında kabul edilmez. Canlı satış öncesi Supercell'in onayı, uygun barındırma, satıcı bilgileri, sözleşmeler ve veri koruma hazırlığı gerekir. Yeni alan adını iki Edge Function izin listesine ve varsa yönlendirmelere ekleyin. Yalnızca bu hazırlıklar tamamlandığında özel arena.store kaydında host ve enabled ayarlarını değiştirin. İlgili alan adını test edin. Gizli anahtarları ve banka bilgilerini depoya eklemeyin.
 
 Testler için `node --test server/*.test.cjs` çalıştırın. Yalıtılmış veritabanı testi için geliştirme ortamında @electric-sql/pglite kurulu iken `node server/portal.test.mjs` çalıştırın. Gerçek hesap veya banka işlemi kullanılmaz.
+
+## Üye takibi
+
+`plus.sql` sonrasında `activity.sql` bir kez uygulanır. Ardından club ve ranked işlevleri birlikte güncellenir. İlk ölçümden itibaren geçerli oturumla istenen lig verileri ve izinli panel sorguları sayılır. Arka plandaki liste yenilemeleri de istektir. Bir toplu sorgu için tek kayıt sayılır. Sayaç oyun sağlayıcısına iletilen istek sayısını veya tıklama sayısını ölçmez. Her işlem türünün son saati, günlük ve toplam adedi tutulur. Gün İstanbul saatine göre değişir.
+
+Ana yönetici dışındaki hesaplar için yasaklama oturumu anında geçersiz kılar. Yasak kaldırıldığında yeniden giriş gerekir. Silme için ana yöneticinin parolası ve hedef e-posta gerekir. Açık veya onaylı ödeme geçmişi olan hesapların silinmesi engellenir. Kişisel veriler ile istek sayaçları silinir. Ortak klan kayıtları ve paylaşılmış düzenler korunur.

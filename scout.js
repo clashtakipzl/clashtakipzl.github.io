@@ -166,7 +166,7 @@ const scout=(()=>{
   const draw=()=>{
    const x=s.rows[+a.value],y=s.rows[+b.value]
    if(!x||!y)return
-   const lines=[['Sıra',r=>r.rank+'.'],['Kupa',r=>n(r.cups)],['Kalan saldırı',r=>r.a==null?'—':n(s.league.max-r.a)],['Yıldız',r=>n(r.stars)],['Yükselme',r=>percent(r.chance)],['Tahmini kupa',r=>n(r.expected)],['Düşme riski',r=>percent(r.risk)]]
+   const lines=[['Sıra',r=>r.rank+'.'],['Kupa',r=>n(r.cups)],['Saldırı',r=>n(r.a)],['Savunma',r=>n(r.d)],['Kalan saldırı',r=>r.a==null?'—':n(s.league.max-r.a)],['Kalan savunma',r=>r.d==null?'—':n(s.league.max-r.d)],['Yıldız',r=>n(r.stars)],['Yükselme',r=>promotionLabel(r)],['Tahmini kupa',r=>n(r.expected)],['Düşme riski',r=>percent(r.risk)]]
    $('#duelstats').innerHTML=lines.map(([k,v])=>'<div class="duelline"><b>'+v(x)+'</b><span>'+k+'</span><b>'+v(y)+'</b></div>').join('')+
     '<p class="labnote">'+(x.tag===y.tag?'Farklı bir rakip seç.':x.cups===y.cups?'İki oyuncunun kupası eşit.':esc((x.cups>y.cups?x:y).name)+' '+n(Math.abs(x.cups-y.cups))+' kupa önde.')+' Tahminler karşılaştırmanın açıldığı andaki verilere dayanır.</p>'
   }

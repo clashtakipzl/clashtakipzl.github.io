@@ -73,3 +73,33 @@ test('guest requests never go to a provider and a rejected session has no fallba
  assert(!calls[0].url.includes('test-session'))
  assert(!api.signedIn())
 })
+
+test('promotion bands use actual attack totals and exclude the player from the rival cutoff',()=>{
+ const rows=Array.from({length:100},(_,i)=>({rank:i+1,a:30,d:30,cups:1200,gains:Array(30).fill(30),attackPoints:900}))
+ const l=rules(35)
+ calc(rows,l)
+ assert(l.trends.done&&l.trends.useHistory)
+ for(const r of rows){
+  assert.equal(r.forecast.best,r.rank)
+  assert.equal(r.forecast.worst,r.rank)
+  assert.equal(r.forecast.locked,r.rank<=3)
+  assert.equal(r.forecast.target,1201)
+ }
+ rows[0].d=null
+ calc(rows,l)
+ assert.equal(l.trends,null)
+ assert(rows.every(r=>!r.forecast&&r.chance===null))
+})
+test('partial week with recorded results produces bounded ranges and flags incomplete pairings',()=>{
+ const rows=Array.from({length:100},(_,i)=>({rank:i+1,a:27,d:i?27:26,cups:i?1080:1090,attackPoints:810,gains:Array(27).fill(30)}))
+ const l=rules(35)
+ calc(rows,l)
+ assert(l.trends.useHistory&&l.trends.unbalanced)
+ for(const r of rows){
+  const x=r.forecast
+  assert(x.low>=r.cups&&x.high>=x.low&&x.high<=x.ceiling)
+  assert(x.best>=1&&x.best<=x.worst&&x.worst<=100)
+  assert(x.target<=x.safeTarget)
+ }
+ assert(Math.abs(rows.reduce((a,r)=>a+r.chance,0)-300)<1e-6)
+})

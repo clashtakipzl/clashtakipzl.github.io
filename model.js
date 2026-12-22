@@ -13,10 +13,12 @@ function calc(rows,league){
  const n=rows.length,{up,down,max}=league,rand=rng(33074),trials=2400;
  league.trends=null;
  const valid=n>1&&up+down<=n&&!league.incomplete&&up>0&&max&&rows.every(r=>[r.cups,r.a,r.d].every(k=>Number.isInteger(k)&&k>=0)&&r.a<=max&&r.d<=max&&r.cups<=40*(r.a+r.d));
- rows.forEach(r=>{r.top=100*r.rank/n;r.zone=r.rank<=up?'up':r.rank>n-down?'down':'stay';r.chance=r.risk=r.expected=r.expectedRank=r.first=null;r.delta=up?r.cups-rows[up-1].cups:null});
+ rows.forEach(r=>{r.top=100*r.rank/n;r.zone=r.rank<=up?'up':r.rank>n-down?'down':'stay';r.chance=r.risk=r.expected=r.expectedRank=r.first=r.forecast=null;r.delta=up&&up<=n?r.cups-rows[up-1].cups:null});
  if(!valid)return rows;
  const total=rows.reduce((s,r)=>s+r.a,0),split=rows.every(r=>!r.a||Number.isFinite(r.attackPoints)&&r.attackPoints>=0&&r.attackPoints<=40*r.a&&r.cups>=r.attackPoints&&r.cups-r.attackPoints<=40*r.d);
  const scored=split?rows.reduce((s,r)=>s+(r.attackPoints||0),0):0;
+ const history=split?rows.flatMap(r=>r.gains||[]):[];
+ const useHistory=total>=30&&history.length===total&&history.every(v=>Number.isInteger(v)&&v>=0&&v<=40)&&history.reduce((n,x)=>n+x,0)===scored;
  const base=split?(scored+31*60)/(total+60):31;
  const attackers=[],defenders=[],cuts=[],order=rows.map((r,i)=>i),scores=new Float64Array(n);
  const stats=rows.map((r,i)=>{
@@ -26,8 +28,9 @@ function calc(rows,league){
   const defense=split?(r.cups-(r.attackPoints||0)-(40-base)*r.d)/(r.d+16):residual*.65*r.d/denom;
   for(let j=r.a;j<max;j++)attackers.push(i);
   for(let j=r.d;j<max;j++)defenders.push(i);
-  return {attack,defense,off:0,def:0,offSD:3.1/Math.sqrt(1+r.a/9),defSD:2.1/Math.sqrt(1+r.d/16),prom:0,dem:0,total:0,rankSum:0,first:0}
+  return {places:new Uint8Array(trials),totals:new Uint16Array(trials),targets:new Uint16Array(trials),attack,defense,off:0,def:0,offSD:3.1/Math.sqrt(1+r.a/9),defSD:2.1/Math.sqrt(1+r.d/16),prom:0,dem:0,total:0,rankSum:0,first:0}
  });
+ const unbalanced=attackers.length!==defenders.length;
  const slots=Math.max(attackers.length,defenders.length);
  while(attackers.length<slots)attackers.push(-1);
  while(defenders.length<slots)defenders.push(-1);
@@ -53,20 +56,42 @@ function calc(rows,league){
   }
   for(let i=0;i<slots;i++){
    const a=attackers[i],d=defenders[i];
-   const p=(base+(a<0?0:stats[a].off)-(d<0?0:stats[d].def))/40;
-   const pts=10*((rand()<p)+(rand()<p)+(rand()<p)+(rand()<p));
+   const target=Math.max(0,Math.min(40,base+(a<0?0:stats[a].off)-(d<0?0:stats[d].def)));
+   let pts;
+   if(useHistory){
+    // Bootstrap actual trophy values, with a 60-battle prior and a bounded correction for form.
+    const j=Math.floor(rand()*(total+60)),v=j<total?history[j]:31;
+    const z=target>base?v+(40-v)*(target-base)/(40-base):v*target/base;
+    pts=Math.floor(z+rand());
+   }else{
+    const p=target/40;
+    pts=10*((rand()<p)+(rand()<p)+(rand()<p)+(rand()<p))
+   }
    if(a>=0)scores[a]+=pts;
    if(d>=0)scores[d]+=40-pts
   }
   order.sort((a,b)=>scores[b]-scores[a]);
   cuts.push(Math.floor(scores[order[up-1]]));stats[order[0]].first++;
-  for(let i=0;i<n;i++){stats[order[i]].rankSum+=i+1;stats[i].total+=Math.floor(scores[i])}
+  for(let i=0;i<n;i++){
+   const j=order[i],record=stats[j],score=Math.floor(scores[j]);
+   record.rankSum+=i+1;record.total+=score;record.places[k]=i+1;record.totals[k]=score;
+   // Excluding the player gives the score needed to beat the last qualifying rival outright.
+   record.targets[k]=up<n?Math.floor(scores[order[i<up?up:up-1]])+1:0;
+  }
   for(let i=0;i<up;i++)stats[order[i]].prom++;
   for(let i=n-down;i<n;i++)stats[order[i]].dem++;
  }
  cuts.sort((a,b)=>a-b);
- league.trends={floor:cuts[Math.floor(trials*.1)],median:cuts[Math.floor(trials*.5)],high:cuts[Math.floor(trials*.9)],split};
- return rows.map((r,i)=>Object.assign(r,{expectedRank:Math.round(stats[i].rankSum/trials),first:stats[i].first*100/trials,chance:100*stats[i].prom/trials,risk:100*stats[i].dem/trials,expected:Math.round(stats[i].total/trials)}))
+ const lo=trials/10,hi=trials*9/10,done=slots===0;
+ league.trends={floor:cuts[lo],median:cuts[trials/2],high:cuts[hi],split,useHistory,done,unbalanced,total};
+ const ceiling=r=>r.cups+40*(2*max-r.a-r.d);
+ return rows.map((r,i)=>{
+  const x=stats[i],places=x.places.sort(),scores=x.totals.sort(),targets=x.targets.sort();
+  const locked=done?r.rank<=up:rows.filter(o=>o!==r&&ceiling(o)>=r.cups).length<up;
+  const out=done?r.rank>up:rows.filter(o=>o!==r&&o.cups>ceiling(r)).length>=up;
+  return Object.assign(r,{expectedRank:Math.round(x.rankSum/trials),first:x.first*100/trials,chance:100*x.prom/trials,risk:100*x.dem/trials,expected:Math.round(x.total/trials),
+   forecast:{best:places[lo],worst:places[hi],low:scores[lo],high:scores[hi],target:targets[trials/2],safeTarget:targets[hi],locked,out,ceiling:ceiling(r)}})
+ })
 }
 
 function example(){
