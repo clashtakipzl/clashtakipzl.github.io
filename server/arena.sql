@@ -162,3 +162,15 @@ begin
 end $$;
 revoke all on function public.la_request(jsonb) from public,anon,authenticated;
 grant execute on function public.la_request(jsonb) to service_role;
+
+-- Check each player request before the response cache and upstream traffic.
+create function public.la_membership(session_token text) returns boolean
+language sql stable security definer set search_path='' as $$
+ select exists (
+  select 1 from arena.people
+  where session_hash=encode(extensions.digest(session_token,'sha256'),'hex')
+    and expires>now() and not needs_change
+ );
+$$;
+revoke all on function public.la_membership(text) from public,anon,authenticated;
+grant execute on function public.la_membership(text) to service_role;

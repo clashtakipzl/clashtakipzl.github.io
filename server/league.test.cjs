@@ -53,3 +53,23 @@ test('delayed player history retains earlier attacks and excludes newer results 
  assert.deepEqual(api.matchSnapshot([a,b],[c,b,a],3),[c,b,a])
  assert.deepEqual(api.matchSnapshot([a,b],undefined,0),[])
 })
+test('guest requests never go to a provider and a rejected session has no fallback',async t=>{
+ const calls=[]
+ t.mock.method(global,'fetch',async (url,opts)=>{
+   calls.push({url,opts})
+   return new Response('{"error":"expired"}',{status:401})
+ })
+ api.setSession('')
+ await assert.rejects(api.query(profile.tag,start),/expired/)
+ await assert.rejects(api.log(profile,{}),/expired/)
+ await assert.rejects(api.batch({profile,groupId:'test'},[profile.tag]),/expired/)
+ assert.equal(calls.length,0)
+ let expired=false
+ api.setSession('test-session',()=>{expired=true;api.setSession('')})
+ await assert.rejects(api.query(profile.tag,start),/expired/)
+ assert.equal(expired,true)
+ assert.equal(calls.length,1)
+ assert.equal(calls[0].opts.headers['x-arena'],'test-session')
+ assert(!calls[0].url.includes('test-session'))
+ assert(!api.signedIn())
+})

@@ -1,6 +1,6 @@
 # LigArena • Haftalık lig verileri
 
-GitHub Pages arayüzü, LigArena projesindeki `ranked` adlı Supabase Edge Function üzerinden oyuncu ve grup sorgularını yapar. Sunucu kodu [ranked.ts](./ranked.ts) dosyasındadır. Uygulama herkese açık oyun verileri için tasarlanmıştır. Web uygulamasındaki Supabase yayın anahtarı gizli değildir. Haftalık bireysel lig sorguları veritabanı kullanmaz.
+GitHub Pages arayüzü, LigArena projesindeki `ranked` adlı Supabase Edge Function üzerinden oyuncu ve grup sorgularını yapar. Sunucu kodu [ranked.ts](./ranked.ts) dosyasındadır. Uygulama herkese açık oyun verileri için tasarlanmıştır. Web uygulamasındaki Supabase yayın anahtarı gizli değildir. Oyuncu sorgularında sunucu, önbelleğe ve oyun servisine erişmeden önce oturumun geçerliliğini veritabanından doğrular. Klan yönetimi için ayrıca ana yönetici ya da yardımcı yetkisi gerekir.
 
 ## Yönetici bağlantısı
 
@@ -32,6 +32,6 @@ Yerel testler için `node --test server/*.test.cjs` çalıştırın.
 
 ## Hesap ve erişim
 
-Normal üyelerin kayıtları, toplu üye listesinden ayrı tutulur. Üyeler **Hesabım** üzerinden oyuncu ve klan etiketlerini kaydedebilir. Son altı başarılı oyuncu sorgusu, en fazla 50 favori ve yenileme ayarı hesapla eşitlenir. Oturum dışındaki favoriler cihazda ayrı kalır. Yardımcı erişimi için kişisel üyelikten sonra **Hesabım → Erişim kodu** kullanılır. Ana yönetici, üyelerin oturumlarını sonlandırabilir. Üye parolaları ve kurtarma kodları okunamaz.
+Normal üyelerin kayıtları, toplu üye listesinden ayrı tutulur. Üyeler **Hesabım** üzerinden oyuncu ve klan etiketlerini kaydedebilir. Son altı başarılı oyuncu sorgusu, en fazla 50 favori ve yenileme ayarı hesapla eşitlenir. Oturum kapatıldığında arama alanları kapanır ve sonuçlar temizlenir. Yardımcı erişimi için kişisel üyelikten sonra **Hesabım → Erişim kodu** kullanılır. Ana yönetici, üyelerin oturumlarını sonlandırabilir. Üye parolaları ve kurtarma kodları okunamaz.
 
 Lig sonuçlarındaki son savaş kartı yalnızca tamamlanmış ve ayrıntıları bulunan maçları dikkate alır. Hazırlıklar ve devam eden maçlar bu kartın yerini almaz.

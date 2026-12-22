@@ -17,16 +17,24 @@ async function api(action,body={},keepalive=false){
  }catch{throw Error(errors.unavailable)}finally{clearTimeout(stop)}
  if(key!==token)throw Error('Oturum değişti.')
  if(x.error){
-  if(x.error==='expired'){clear();if(!root.hidden)go('login')}
+  if(x.error==='expired'){clear();go('login');warn(errors.expired)}
   if(x.error==='forbidden'&&me?.helper){me.helper=false;drop();updateTop();if(!root.hidden)go('account')}
   throw Error(errors[x.error]||errors.unavailable)
  }
  return x
 }
 let settings={},queue=Promise.resolve(),prefVersion=0,syncProblem=false,memberFilter='all',memberSort='seen',inspectId=''
-const guest=()=>({favs:read('favs',[]),interval:read('ttl',15)})
+function expireLeague(){
+ clear();go('login');warn(errors.expired)
+}
 function updateTop(){
  const nav=$('#my-clan'),role=$('#rolebar')
+ const active=Boolean(me&&token&&!me.change)
+ groupAPI.setSession(active?token:'',expireLeague)
+ document.body.classList.toggle('guest',!active)
+ $('#join').hidden=active
+ $('#search').hidden=$('#hero-text').hidden=$('#tag').disabled=$('#submit').disabled=!active
+ if(!active)$('#tag').value=''
  btn.textContent=me?'Hesabım':'Giriş yap'
  nav.dataset.club=can()?'clan':'account'
  nav.innerHTML=can()?I('swords')+'Klan':I('bookmark')+'Kayıtlarım'
@@ -34,7 +42,7 @@ function updateTop(){
  role.innerHTML=can()?`<div class="wrap"><span>${I(me.owner?'crown':'shield-check',16)} ${label()}</span><button data-club="${me.owner?'admin':'clan'}">${me.owner?'Üye yönetimi':'Klan merkezi'} ${I('chevron-right',15)}</button></div>`:''
 }
 function initPrefs(p={}){
- const cfg=me?p:guest()
+ const cfg=me?p:{}
  settings={player:cfg.player||'',clan:cfg.clan||'',recent:cfg.recent||[]}
  favorites=Array.isArray(cfg.favs)?cfg.favs:[]
  ttl=[0,10,15,30,60].includes(cfg.interval)?cfg.interval:15
@@ -65,7 +73,7 @@ function syncPrefs(){
  return queue
 }
 window.addEventListener('la:setting',e=>{
- if(!me||me.change){save(e.detail.key,e.detail.value);return}
+ if(!me||me.change)return
  syncPrefs()
 })
 window.addEventListener('la:player',e=>{
@@ -108,7 +116,9 @@ function memberActions(m){
 }
 
 function drop(){data=null;chosenSeason='';scope='all';sub='cwl';tag='';selected=[];noteText='';revision=0;dirty=false;requests++;loading=false;info='';popup.close();popup.innerHTML=''}
-function clear(){drop();me=null;token='';players=[];target='account';termM='';termP='';memberFilter='all';memberSort='seen';onlineOnly=false;home();initPrefs();updateTop();root.innerHTML=''}
+function clear(){drop();me=null;token='';players=[];target='account';termM='';termP='';memberFilter='all';memberSort='seen';onlineOnly=false;updateTop();home();initPrefs();root.innerHTML=''
+ $('#modal').replaceChildren()
+ for(const id of ['ranking','feed','overview','pages','statusbox','feedtabs','stamp','coverage'])document.getElementById(id)?.replaceChildren()}
 function hide(){root.hidden=true;landing.hidden=false;document.body.classList.remove('in-club');popup.close();root.innerHTML='';scrollTo(0,0)}
 function warn(m){const box=$('#cmsg');if(box&&!root.hidden){box.textContent=m;box.scrollIntoView({block:'nearest'})}else toast(m)}
 function show(title,body){
@@ -443,7 +453,7 @@ function setUser(x){
  me=profile;updateTop();if(!me.change)initPrefs(profile.prefs)
  if(me.change)return go('change')
  const dest=me.owner&&target!=='clan'?'admin':target
- go(dest)
+ if(dest==='league'){target='account';hide()}else go(dest)
  if(code)show('Kurtarma kodun',`<p>Bu kod yalnızca bir kez gösterilir. Parolanı unutursan hesabını kurtarmak için gerekir. Güvenli bir yere kaydet ve kimseye gönderme.</p><code id="rc">${h(code)}</code><div class="ctools">${link('copycode','Kopyala','copy','soft')+link('close','Kaydettim','check','gold')}</div>`)
 }
 async function pulse(){
@@ -456,6 +466,7 @@ async function pulse(){
  }catch(e){if(!token)warn(e.message)}
 }
 document.addEventListener('visibilitychange',pulse)
+window.addEventListener('pageshow',e=>{if(e.persisted)pulse()})
 window.addEventListener('pagehide',()=>{if(token)api('pulse',{active:false},true).catch(()=>{})})
 setInterval(()=>{if(!document.hidden)pulse()},45000)
 setInterval(()=>{if(me?.owner&&!document.hidden&&!root.hidden&&screen==='admin'&&Date.now()-memberTime>26000)refreshM()},30000)
@@ -499,7 +510,11 @@ root.addEventListener('change',e=>{
 })
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('button');if(!b)return
- if(b.dataset.club){target=b.dataset.club;go(target);return}
+ if(b.dataset.club){
+  if(!me){target='league';go(b.dataset.club==='signup'?'signup':'login')}
+  else{target=b.dataset.club==='clan'?'clan':'account';go(target)}
+  return
+ }
  if(['home','top','favs'].includes(b.dataset.action)&&!root.hidden){hide();return}
  if(!b.dataset.c)return
  const [a,v]=b.dataset.c.split(':')

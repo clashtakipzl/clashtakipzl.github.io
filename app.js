@@ -11,7 +11,7 @@ function save(k,v){try{localStorage.setItem('ligarena.'+k,JSON.stringify(v))}cat
 const {rules,week,calc,example}=arenaModel,fmt=n=>n.toLocaleString('tr-TR'),percent=n=>n==null?'—':n>0&&n<.1?'&lt;%0,1':n<100&&n>99.9?'&gt;%99,9':'%'+fmt(+n.toFixed(1));
 const normalize=v=>{let s=v.trim();try{if(s.includes('://'))s=new URL(s).searchParams.get('tag')||'';s=decodeURIComponent(s)}catch{return ''}return '#'+s.replace(/\s/g,'').replace(/^#/,'').toUpperCase().replaceAll('O','0')};
 const valid=t=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t),clock=t=>new Date(t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),enc=encodeURIComponent;
-let s={},filter='all',sort='rank',dir=1,term='',page=0,feedFilter='all',limit=9,serial=0,busy=false,timer,ttl=read('ttl',15),favorites=read('favs',[]),toastTimer;
+let s={},filter='all',sort='rank',dir=1,term='',page=0,feedFilter='all',limit=9,serial=0,busy=false,timer,ttl=15,favorites=[],toastTimer;
 const toast=t=>{clearTimeout(toastTimer);$('#toast').textContent=t;$('#toast').className='on';toastTimer=setTimeout(()=>$('#toast').className='',3300)};
 const note=t=>$('#message').innerHTML=t?icon('circle-alert')+'<span>'+esc(t)+'</span>':'';
 function reset(){filter='all';term='';page=0;sort='rank';dir=1;limit=9;feedFilter='all';$('#find').value='';$('#findbar').hidden=true;$('#dashboard').className='';$('#tabs button').className='active';$('#tabs button+button').className=''}
@@ -108,6 +108,7 @@ function home(){
  render()
 }
 async function load(tag,auto=false){
+ if(!groupAPI.signedIn()){if(!auto)$('#account-btn').click();return}
  clearTimeout(lookupTimer);
  if(!valid(tag)){note('Geçerli bir oyuncu etiketi gir. Etiketi oyun profilinden kopyalayabilirsin.');return}
  if(auto&&busy)return;
@@ -166,6 +167,7 @@ async function load(tag,auto=false){
  }
 }
 function inputChanged(e){
+ if(!groupAPI.signedIn()){$('#tag').value='';return}
  const raw=$('#tag').value.trim(),tag=normalize(raw),wasPaste=pasted||e.inputType==='insertFromPaste';pasted=false;
  clearTimeout(lookupTimer);
  if(!raw){home();return}
@@ -440,6 +442,7 @@ const actions={
 };
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(!groupAPI.signedIn()&&d.action&&d.action!=='home'&&d.action!=='close'){$('#account-btn').click();return}
  if(d.action)actions[d.action]();
  if(d.view){view=d.view;paintMember();$('#dialog').scrollTop=0}
  if(d.row!=null)detail(s.rows[+d.row]);

@@ -158,3 +158,20 @@ body>header{padding-top:env(safe-area-inset-top)}
  #club .last-war h3{font-size:.84rem}
 }
 
+
+/* Default to the signed-out view, even while scripts are loading. */
+body.guest .top nav,body.guest .righttop [data-action],body.guest #intro [data-action],body.guest #search,body.guest #dashboard,body.guest #tabs,body.guest #overview{display:none!important}
+body.guest .top{justify-content:space-between}
+body.guest .righttop{margin-left:auto}
+#join{max-width:465px}
+#join p{max-width:100%;line-height:1.46}
+#join>div{margin-top:23px;display:flex;gap:12px}
+#join .gold,#join .soft{height:50px;padding-inline:25px;font-size:1rem}
+#join .soft{background:#141d31e6;border-color:#65728c;color:#f1f4fe}
+@media(max-width:720px){
+ body.guest .top{padding:7px 0;min-height:58px}
+ #join p{width:62%;max-width:265px;font-size:.92rem}
+ #join>div{margin-top:22px;gap:9px}
+ #join .gold,#join .soft{height:47px;flex:1;padding-inline:8px}
+ #join .gold{flex:1.25}
+}

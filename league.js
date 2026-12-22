@@ -5,13 +5,23 @@ const groupAPI=(()=>{
  const enc=encodeURIComponent,valid=t=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t);
  const cache=new Map();
  function trim(){if(cache.size>180)cache.clear()}
- async function call(url,signal,server=false){
-  const res=await fetch(url,{headers:server?{apikey:appKey}:{},signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'});
-  if(!res.ok)throw Error(res.status===429?'busy':res.status===404?'not_found':'unavailable');
-  return res.json();
+ let session='',onExpire=null
+ function setSession(value,expired){
+  if(value!==session)cache.clear()
+  session=value||'';onExpire=expired
  }
- const open=(path,signal)=>call('https://api.clashk.ing/v2/'+path,signal);
- const direct=(tag,signal,scope='')=>call(endpoint+'?tag='+enc(tag)+scope,signal,true);
+ const signedIn=()=>Boolean(session)
+ async function direct(tag,signal,scope=''){
+  const key=session
+  if(!key)throw Error('expired')
+  const res=await fetch(endpoint+'?tag='+enc(tag)+scope,{headers:{apikey:appKey,'x-arena':key},signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'})
+  if(key!==session)throw Error('expired')
+  if(res.status===401){onExpire?.();throw Error('expired')}
+  if(!res.ok)throw Error(res.status===429?'busy':res.status===404?'not_found':'unavailable')
+  const result=await res.json()
+  if(key!==session)throw Error('expired')
+  return result
+ }
  const tierOf=l=>Number(l?.id)-105000000;
  function compatible(g,p,week,official=false){
   const tier=tierOf(p?.leagueTier);
@@ -25,42 +35,21 @@ const groupAPI=(()=>{
   return data&&data.tag===tag&&data.leagueGroupId===g.leagueGroupId&&String(data.seasonId)===String(g.seasonId)
  }
  async function query(tag,week,signal){
-  let result=await direct(tag,signal).catch(()=>({error:'unavailable'}));
+  const result=await direct(tag,signal);
   if(result.profile?.tag===tag){
    if(result.group&&!compatible(result.group,result.profile,week,true))return {profile:result.profile,backend:true,reason:'wrong_group'};
    return {...result,backend:true,log:sameLog(result.log,tag,result.group||{})?result.log:null}
   }
-  if(signal.aborted)throw Error('timeout');
-  const path='player/'+enc(tag)+'/ranked/';
-  // Both the seasonal index and the explicit current-group route can supply the group ID.
-  const [players,hist,current]=await Promise.all([open('player/search?query='+enc(tag),signal).catch(()=>null),open(path+'history',signal).catch(()=>null),open(path+week+'/group',signal).catch(()=>null)]);
-  const hit=hist?.items?.find(i=>i.tag===tag&&+i.seasonId>=week-43200&&+i.seasonId<week+604800);
-  const live=current?.player?.tag===tag&&current?.members?.some(m=>m.tag===tag)&&String(current.season)===String(week)?current:null;
-  let profile=players?.items?.find(p=>p.tag===tag) || (live&&{tag,name:live.player.name,townHallLevel:live.player.town_hall,leagueTier:{id:live.league_tier_id}}) || (hit&&{...hit,leagueTier:hit.league});
-  if(!profile)throw Error(!players?'unavailable':'no_profile');
-  const gid=live?.group_tag||hit?.leagueGroupId,season=live?.season||hit?.seasonId;
-  const base={profile,backend:false,issue:result.error};
-  if(tierOf(profile.leagueTier)===36)return {...base,reason:'legend_one'};
-  if(!valid(gid)||!season)return {...base,reason:hist||current?'missing_group':'unavailable'};
-  const [g,log]=await Promise.all([
-   open('ranked/'+enc(season)+'/groups/'+enc(gid),signal).catch(()=>null),
-   open(path+enc(season)+'/battlelog',signal).catch(()=>null)
-  ]);
-  let group=g;
-  if(!g&&live)group={leagueGroupId:gid,seasonId:season,league:{id:live.league_tier_id},members:live.members.map(m=>({name:m.name,tag:m.tag,placement:m.placement,townHallLevel:m.town_hall,leagueTrophies:m.league_trophies,missingCounts:true}))};
-  if(!compatible(group,profile,week)||group.leagueGroupId!==gid||String(season)!==String(group.seasonId))return {...base,reason:'wrong_group'};
-  return {...base,group,log:sameLog(log,tag,group)?log:null}
+  throw Error(result.error||'unavailable')
  }
  async function log(r,state,signal,force=false){
+  if(!session)throw Error('expired')
   const key=[state.backend,state.groupId,state.season,r.tag,r.a,r.d,r.cups].join('/');
   const prev=cache.get(key);
   if(!force&&prev&&prev.until>Date.now())return prev.log;
-  let data;
-  if(state.backend){
-   const res=await direct(r.tag,signal,'&group='+enc(state.groupId)+'&season='+enc(state.season));
-   if(res.error)throw Error(res.error);
-   data=res.log
-  }else data=await open('player/'+enc(r.tag)+'/ranked/'+enc(state.season)+'/battlelog',signal);
+  const res=await direct(r.tag,signal,'&group='+enc(state.groupId)+'&season='+enc(state.season))
+  if(res.error)throw Error(res.error)
+  const data=res.log
   if(!sameLog(data,r.tag,{leagueGroupId:state.groupId,seasonId:state.season}))throw Error('group_changed');
   trim();cache.set(key,{log:data,until:Date.now()+15000});return data
  }
@@ -81,7 +70,7 @@ const groupAPI=(()=>{
   const old=trimLog(previous),latest=trimLog(incoming);
   return latest.length>=old.length?latest:old
  }
- return {query,log,batch,tierOf,compatible,sameLog,matchSnapshot}
+ return {setSession,signedIn,query,log,batch,tierOf,compatible,sameLog,matchSnapshot}
 })();
 if(typeof module!=='undefined')module.exports=groupAPI;
 

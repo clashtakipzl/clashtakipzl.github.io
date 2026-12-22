@@ -1,6 +1,6 @@
-// Public, read-only league lookup. No caller-controlled URLs or bearer tokens.
+// Members-only, read-only league lookup. No caller-controlled URLs or bearer tokens.
 const origin='https://goko1433.github.io'
-const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'apikey, content-type','Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Max-Age':'3600','Vary':'Origin','Cache-Control':'no-store'}
+const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'apikey, content-type, x-arena','Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Max-Age':'3600','Vary':'Origin','Cache-Control':'no-store'}
 const reply=(data:object,status=200)=>Response.json(data,{status,headers:cors})
 const valid=(t:string)=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t)
 const enc=encodeURIComponent
@@ -23,6 +23,18 @@ function logList(rows:Item[]=[]){
   trophies:e.trophies,duration:e.duration
  }))
 }
+async function activeMember(session:string){
+ const base=Deno.env.get('SUPABASE_URL')
+ const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default
+ if(!base||!secret)throw Error('unavailable')
+ const r=await fetch(base+'/rest/v1/rpc/la_membership',{
+  method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
+  headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},
+  body:JSON.stringify({session_token:session})
+ })
+ if(!r.ok)throw Error('unavailable')
+ return (await r.json())===true
+}
 export async function ranked(req:Request){
  if(req.headers.get('origin')!==origin)return reply({error:'origin'},403)
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors})
@@ -30,6 +42,12 @@ export async function ranked(req:Request){
  const key=req.headers.get('apikey')
  const published=JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')||'{}')
  if(!key||!key.startsWith('sb_publishable_')||key!==published.default)return reply({error:'app_key'},401)
+ const session=req.headers.get('x-arena')||''
+ if(!/^[0-9a-f]{64}$/.test(session))return reply({error:'expired'},401)
+ if(limited(req))return reply({error:'busy'},429)
+ try{
+  if(!await activeMember(session))return reply({error:'expired'},401)
+ }catch{return reply({error:'unavailable'},503)}
  const q=new URL(req.url).searchParams
  const tag=q.get('tag')??'',scope=q.get('group'),season=q.get('season')
  if(!valid(tag)||(scope!==null&&(!valid(scope)||!/^\d{1,13}$/.test(season||''))))return reply({error:'invalid_request'},400)
@@ -38,7 +56,6 @@ export async function ranked(req:Request){
  const status=!bearer?'not_configured':relay?'relay':'direct'
  if(q.get('status')==='1')return reply({configuration:status})
  const host=relay?'https://cocproxy.royaleapi.dev':bearer?'https://api.clashofclans.com':'https://proxy.clashk.ing'
- if(limited(req))return reply({error:'busy'},429)
  const batch=q.get('members')?.split(',')||[]
  if(batch.length&&(!scope||batch.length>5||!batch.every(valid)))return reply({error:'invalid_request'},400)
  const cacheId=[tag,scope,season,batch.join(',')].join('|')
