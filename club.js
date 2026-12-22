@@ -181,12 +181,13 @@ function drawClan(){
  if(sub==='cwl'){
   const options=knownSeasons()
   if(!options.includes(chosenSeason))chosenSeason=options[0]||''
-  if(!loading&&chosenSeason&&!data.groups[chosenSeason])fetchGroup(chosenSeason)
+  if(chosenSeason&&!data.groups[chosenSeason])fetchGroup(chosenSeason)
   body.innerHTML=resultsView()
  }
  if(sub==='wars')body.innerHTML=warsView(ws)
  if(sub==='analysis')body.innerHTML=analytics(ws,rows)
  if(sub==='plan')planView(body)
+ if(sub!=='cwl'&&data.groups[scope]?.pending)body.insertAdjacentHTML('afterbegin','<p class="cinfo">Sezon ayrıntıları alınıyor…</p>')
 }
 function warsView(ws){
  const w=ws.find(w=>w.id===warId)||ws[0];warId=w?.id||''
@@ -211,9 +212,9 @@ function warsView(ws){
 }
 function knownSeasons(){
  const all=[data.season,...(data.seasons||[]).map(x=>x.season),...data.wars.map(w=>w.season),...data.log.filter(x=>x.league).map(x=>x.end.slice(0,4)+'-'+x.end.slice(4,6))]
- return [...new Set(all.filter(a=>/^\d{4}-(0[1-9]|1[0-2])$/.test(a)))].sort().reverse()
+ return [...new Set(all.filter(a=>/^\d{4}-(0[1-9]|1[0-2])(-[0-3]\d)?$/.test(a)))].sort().reverse()
 }
-const month=a=>new Date(a+'-01T12:00:00Z').toLocaleString('tr-TR',{month:'long',year:'numeric'})
+const month=a=>new Date((a.length===7?a+'-01':a)+'T12:00:00Z').toLocaleString('tr-TR',{day:a.length>7?'numeric':undefined,month:'long',year:'numeric'})
 async function fetchGroup(y){
  const ref=data
  if(!y||!ref||ref.groups[y])return
@@ -223,7 +224,7 @@ async function fetchGroup(y){
   if(ref!==data)return
   x.matches.forEach(mergeWar);ref.groups[y]=x
  }catch{ref.groups[y]={failed:true}}
- if(data===ref&&sub==='cwl'&&chosenSeason===y)drawClan()
+ if(data===ref&&((sub==='cwl'&&chosenSeason===y)||(sub!=='cwl'&&scope===y)))drawClan()
 }
 function resultsView(){
  const seasons=knownSeasons()
@@ -233,7 +234,7 @@ function resultsView(){
  const group=WarBook.standings(g.results||[]),us=group.find(x=>x.tag===tag)
  const series=data.wars.filter(x=>x.season===y&&x.type==='cwl').sort((a,b)=>a.end.localeCompare(b.end))
  const done=series.filter(w=>w.state==='warEnded'),ranking=WarBook.ranking(series.slice().reverse())
- const summary=data.log.find(x=>x.league&&x.end.slice(0,6)===y.replace('-',''))
+ const summary=data.log.find(x=>x.league&&x.end.slice(0,6)===y.slice(0,7).replace('-','')&&(!rec||rec.stars===x.us.stars))
  const complete=group.length>0&&group.length===g.count&&group.every(x=>x.games===g.days)
  const stars=done.reduce((n,w)=>n+w.us.stars,0),gave=done.reduce((n,w)=>n+w.them.stars,0)
  const wins=done.filter(w=>WarBook.outcome(w)==='Galibiyet').length,losses=done.filter(w=>WarBook.outcome(w)==='Mağlubiyet').length
@@ -378,7 +379,7 @@ root.addEventListener('input',e=>{
 root.addEventListener('change',e=>{
  const t=e.target
  if(t.id==='seasonpick'){chosenSeason=t.value;scope=chosenSeason;drawClan()}
- if(t.id==='scope'){scope=t.value;warId='';drawClan()}
+ if(t.id==='scope'){scope=t.value;warId='';if(knownSeasons().includes(scope))fetchGroup(scope);drawClan()}
  if(t.id==='warpick'){warId=listWars()[+t.value]?.id;drawClan()}
  if(t.id==='size'){if(selected.length>+t.value){toast('Önce kadroyu küçült.');t.value=size;return}size=+t.value;dirty=true;planRows()}
 })

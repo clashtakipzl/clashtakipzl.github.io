@@ -40,6 +40,7 @@ function war(w:Row,t:string,round=0,season=''){
   type:round||w.isLeagueWar||w.type==='cwl'?'cwl':'war',size:w.teamSize,max:w.attacksPerMember??(round?1:2),
   us:summary(c),them:summary(o),players:c.members.map(player),enemies:o.members.map(player)}
 }
+const seasonKey=(id:string)=>id?.replace(/^(\d{4}-\d{2})-01$/,'$1')
 function cleanMatch(m:Row){
  return m.players.length===m.size&&m.enemies.length===m.size&&[...m.players,...m.enemies].every(p=>valid(p.tag)&&Array.isArray(p.attacks)&&p.attacks.every((a:Row)=>Number.isInteger(a.stars)&&a.stars>=0&&a.stars<=3&&Number.isFinite(a.pct)&&a.pct>=0&&a.pct<=100))
 }
@@ -57,10 +58,10 @@ async function clan(req:Row){
  if(req.action==='season'){
   const info=await api(path)
   if(info.tag!==t||!info.isWarLogPublic)return {error:'private'}
-  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(req.season))return {error:'invalid'}
+  if(!/^\d{4}-(0[1-9]|1[0-2])(-[0-3]\d)?$/.test(req.season))return {error:'invalid'}
   try{
    const g=await archived('v2/cwl/'+enc(t)+'/group?season='+req.season)
-   if(!g?.clans?.some((c:Row)=>c.tag===t)||g.season?.slice(0,7)!==req.season)return {error:'noRound'}
+   if(!g?.clans?.some((c:Row)=>c.tag===t)||seasonKey(g.season)!==req.season)return {error:'noRound'}
    const matches:Row[]=[],results:Row[]=[]
    for(const [i,round] of g.rounds.entries()){
     for(const w of round.warTags||[]){
@@ -90,7 +91,7 @@ async function clan(req:Row){
     if(!cleanMatch(m))continue
     matches.push({...m,type:league?'cwl':'war',max:league?1:m.max,archive:true})
    }
-   return {matches,seasons:(seasons?.items||[]).map((x:Row)=>({season:x.season?.slice(0,7),state:x.state,league:x.warLeague?.name,rank:x.rank,stars:x.stars,rounds:x.rounds,size:x.warSize}))}
+   return {matches,seasons:(seasons?.items||[]).map((x:Row)=>({season:seasonKey(x.season),state:x.state,league:x.warLeague?.name,rank:x.rank,stars:x.stars,rounds:x.rounds,size:x.warSize}))}
   }catch{return {error:'past'}}
  }
  if(req.action==='round'){
