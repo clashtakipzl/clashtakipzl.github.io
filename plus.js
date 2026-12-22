@@ -3,12 +3,12 @@ const portal=(()=>{
  const panel=$('#plus-panel'),h=esc
  const plans=[null,['Ordu',50,'Oyuncu ve grup orduları, dünya ilk 10 analizi, ekipman ikilileri, savaş günlüğü ve oyunda açılan ordu bağlantıları.'],['Köy',100,'Ordu paketine ek olarak gelişim, seviye envanteri, günlük geçmiş ve LigArena dosyasıyla karşılaştırma.'],['Strateji',200,'Köy paketine ek olarak yönetici seçkisi köy düzenleri ve 30 günde 3 strateji sorusu.']]
  const state={asked:'Yanıt bekleniyor',sent:'IBAN iletildi',reported:'Ödeme bildirildi',approved:'Onaylandı',cancelled:'İptal edildi',rejected:'Reddedildi'}
- const titles={village:'Köy gelişimi',layouts:'Köy düzenleri',questions:'Strateji soruları',orders:'Ödeme yönetimi',shop:'Paketlerim'}
+ const titles={village:'Köy gelişimi',layouts:'Köy düzenleri',questions:'Strateji soruları',orders:'Ödeme yönetimi',shop:'Premium paketler'}
  let user,api,page='',sequence=0,target='',list=[],compare=null,filter='',inFlight=false
  const level=()=>user?.owner||user?.helper?3:user?.level||0
  const manager=()=>Boolean(user?.owner||user?.helper)
  const boss=()=>Boolean(user?.owner&&user?.merchant)
- const available=k=>!!user&&({orders:boss(),shop:user?.sales&&!manager(),questions:level()>=3,layouts:level()>=3,village:level()>=2})[k]
+ const available=k=>!!user&&({orders:boss(),shop:!manager(),questions:level()>=3,layouts:level()>=3,village:level()>=2})[k]
  const time=t=>new Date(t).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
  const btn=(key,title,cls='soft',extra='')=>'<button type="button" class="'+cls+'" data-pro="'+key+'" '+extra+'>'+h(title)+'</button>'
  const go=(k,text=titles[k])=>available(k)?btn(k,text):''
@@ -47,9 +47,23 @@ const portal=(()=>{
  function nav(){
   return '<div id="plus-nav" class="pro-row">'+go('village')+go('layouts')+go('questions')+go('orders','Ödemeler'+(user?.pending?' · '+user.pending:''))+go('shop')+'</div>'
  }
- const cards=wrap=>[['village','chart-column','Seviyeler ve geçmiş'],['layouts','shield','Oyun bağlantıları'],['questions','circle-question-mark','Soru ve yanıt'],['shop','crown','Talep ve erişim']].map(([k,ic,line])=>available(k)?wrap(k,titles[k],ic,line).replace('data-lab','data-pro'):'').join('')
+ const cards=wrap=>[['village','chart-column','Seviyeler ve geçmiş'],['layouts','shield','Oyun bağlantıları'],['questions','circle-question-mark','Soru ve yanıt'],['shop','crown',user?.sales?'Satın al · Taleplerim':'Fiyatlar ve satın alma']].map(([k,ic,line])=>available(k)?wrap(k,titles[k],ic,line).replace('data-lab','data-pro'):'').join('')
+ function catalog(){
+  const perks=[
+   ['Popüler ordular ve oyun bağlantıları','Ekipman ikilileri ve başarı oranları','Saldırı ve savunma günlüğü'],
+   ['Ordu paketindeki her şey','Köy gelişimi ve seviye envanteri','Günlük geçmiş ve dosya karşılaştırma'],
+   ['Köy paketindeki her şey','Yönetici seçkisi köy düzenleri','30 günde 3 strateji sorusu']
+  ]
+  const current=user.until&&plans[level()]?plans[level()][0]+' · '+time(user.until)+' tarihine kadar':'Ücretsiz lig takibi'
+  out().innerHTML='<section class="catalog"><div class="catalog-top">'+chip(current)+'<span>30 gün · Tek seferlik</span></div>'+
+   '<p class="labnote">Satın alma şu anda kapalı. Paketleri inceleyebilirsin. Otomatik yenileme yok.</p>'+
+   '<div class="pro-plans">'+plans.slice(1).map(([name,price],i)=>'<article class="pro-plan"><header><b>'+icon(['swords','chart-column','crown'][i],17)+h(name)+'</b><strong>'+price+' TL</strong></header><ul>'+
+    perks[i].map(line=>'<li>'+icon('check',14)+'<span>'+h(line)+'</span></li>').join('')+'</ul>'+
+    '<details><summary>Satın alma bilgileri</summary><p class="labnote">Satış açıldığında bu paket için talep gönderebileceksin. '+price+' TL ödeme yönetici tarafından doğrulanınca 30 günlük erişim başlayacak.</p><button class="soft" disabled>Satın alma kapalı</button></details></article>').join('')+
+   '</div></section>'
+ }
  function summary(){
-  const sel=plans.slice(1).map(([name,price,desc],i)=>'<article class="pro-plan"><header><b>'+h(name)+'</b><strong>'+price+' TL</strong></header>'+text(desc)+(page==='shop'&&!list.some(r=>r.priority<3)&&(!user.until||level()===i+1)?btn('buy',user.until?'30 gün uzatma talebi':'Talep gönder','gold','data-tier="'+(i+1)+'"'):'')+'</article>').join('')
+  const sel=plans.slice(1).map(([name,price,desc],i)=>'<article class="pro-plan"><header><b>'+h(name)+'</b><strong>'+price+' TL</strong></header>'+text(desc)+(page==='shop'&&user.sales&&!list.some(r=>r.priority<3)&&(!user.until||level()===i+1)?btn('buy',user.until?'30 gün uzatma talebi':'Talep gönder','gold','data-tier="'+(i+1)+'"'):'')+'</article>').join('')
   return text('Tek seferlik ödeme • 30 gün • Otomatik yenileme yok. Aynı paket yeniden onaylanırsa 30 gün kalan sürenin sonuna eklenir. Paketler yönetici yetkisi vermez.')+'<div class="pro-plans">'+sel+'</div>'
  }
  function order(row){
@@ -81,7 +95,7 @@ const portal=(()=>{
  function payment(data){
   list=data.orders
   const own=page==='orders'
-  const status=own?(data.enabled?'Ödeme banka hesabına geçince tutarı ve talep kodunu kontrol et. Üyenin bildirimi tek başına paket açmaz.':'Satışa kapalı • Üyeler talep gönderemez ve IBAN alamaz. Paket önizlemesini yalnızca sen görebilirsin.'):
+  const status=own?(data.enabled?'Ödeme banka hesabına geçince tutarı ve talep kodunu kontrol et. Üyenin bildirimi tek başına paket açmaz.':'Satışa kapalı • Üyeler talep gönderemez ve IBAN alamaz. Üyeler paketleri inceleyebilir. Ödeme yönetimi yalnızca sana açık.'):
    (data.until?'Aktif paket • '+plans[data.level][0]+' · '+time(data.until)+' tarihine kadar':'Ücretsiz lig takibi')+' • Talebinin yanıtını burada görebilirsin. Ödemeyi yönetici kontrol edip onaylar.'
   out().innerHTML='<div class="pro-lead">'+text(status)+'</div>'+
     (own&&data.enabled?'<details><summary>Paketler</summary>'+summary()+'</details>':'')+
@@ -156,7 +170,8 @@ const portal=(()=>{
  function open(k){
   close();page=k
   panel.innerHTML='<div class="labhead"><h2 id="plus-title">'+titles[k]+'</h2>'+btn('exit','Kapat')+'</div><div id="pro-err" role="alert"></div><small id="pro-status" role="status"></small><div id="pro-out"></div>'
-  panel.showModal()
+  panel.showModal();panel.scrollTop=0
+  if(k==='shop'&&!user.sales)return catalog()
   if(k==='village'){
    target=s.profile?.tag||user.prefs?.player||''
    if(!valid(target)){out().innerHTML=tagForm();return}
@@ -203,7 +218,7 @@ const portal=(()=>{
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(list[0].data)],{type:'application/json'}))
    a.download='LigArena-'+target.slice(1)+'-'+list[0].day+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);return
   }
-  if(k==='buy'&&confirm(plans[tier][0]+' · '+plans[tier][1]+' TL • 30 gün. Talep gönderilsin mi? Otomatik tahsilat yapılmaz.'))return run('ask',{tier:+tier})
+  if(k==='buy'&&page==='shop'&&user.sales&&confirm(plans[tier][0]+' · '+plans[tier][1]+' TL • 30 gün. Talep gönderilsin mi? Otomatik tahsilat yapılmaz.'))return run('ask',{tier:+tier})
   const obj=list.find(r=>r.id===id);if(!obj)return
   if(k==='copy'){
    try{await navigator.clipboard.writeText(obj.iban);el.textContent='Kopyalandı'}catch{warning('IBAN metnine basılı tutarak kopyalayabilirsin.')}return
