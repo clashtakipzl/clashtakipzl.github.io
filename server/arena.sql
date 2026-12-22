@@ -174,3 +174,24 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.la_membership(text) from public,anon,authenticated;
 grant execute on function public.la_membership(text) to service_role;
+
+-- Verify the session and refresh presence before returning this member's preferences.
+create function public.la_resume(req jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare
+ session_token text:=req->>'session';
+ profile jsonb;
+ settings jsonb;
+begin
+ if session_token is null or session_token !~ '^[a-f0-9]{64}$' then
+  return '{"error":"expired"}'::jsonb;
+ end if;
+ profile := public.la_request(jsonb_build_object('action','pulse','ip',req->>'ip','session',session_token,'active',true));
+ if profile ? 'error' then return profile; end if;
+ select p.prefs into settings from arena.people p
+ where p.session_hash=encode(extensions.digest(session_token,'sha256'),'hex') and p.expires>now() and not p.needs_change;
+ if not found then return '{"error":"expired"}'::jsonb; end if;
+ return profile || jsonb_build_object('prefs',settings);
+end $$;
+revoke all on function public.la_resume(jsonb) from public,anon,authenticated;
+grant execute on function public.la_resume(jsonb) to service_role;

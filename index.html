@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0e15"><meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://vhfwytsguugetlhnveox.supabase.co" crossorigin>
 <link rel="canonical" href="https://clashtakipzl.github.io/">
 <script>
 if (location.hostname === 'goko1433.github.io' && /^\/Clash(?:\/index\.html|\/)?$/i.test(location.pathname)) {
@@ -9,8 +10,8 @@ if (location.hostname === 'goko1433.github.io' && /^\/Clash(?:\/index\.html|\/)?
 </script>
 <title>LigArena • Clash of Clans Lig Takibi</title><meta name="description" content="Oyuncu etiketinle Clash of Clans lig grubunu, savaş sonuçlarını ve yükselme ihtimallerini takip et.">
 <link rel="icon" href="badge.webp"><link rel="preload" as="font" href="font.woff" type="font/woff" crossorigin><link rel="stylesheet" href="style.css?v=24">
-<script defer src="model.js?v=24"></script><script defer src="league.js?v=28"></script><script defer src="app.js?v=28"></script><link rel="stylesheet" href="club.css?v=28">
-<script defer src="clan-model.js?v=28"></script><script defer src="club.js?v=28"></script></head>
+<script defer src="model.js?v=24"></script><script defer src="league.js?v=30"></script><script defer src="app.js?v=30"></script><link rel="stylesheet" href="club.css?v=30">
+<script defer src="clan-model.js?v=28"></script><script defer src="club.js?v=30"></script></head>
 <body class="landing guest">
 <header><div class="wrap top">
 <button class="brand" data-action="home" aria-label="LigArena ana sayfa"><svg viewBox="0 0 52 52" width="43" height="43" aria-hidden="true"><path fill="#fb9b1c" d="M3 6 26 1 49 6 47 29 40 40 26 51 12 40 5 29Z"/><path fill="#ffdb58" d="M3 6 26 1V51L12 40 5 29Z"/><path fill="#191d27" d="M8 10 26 6 44 10 42 28 36 37 26 45 16 37 10 28Z"/><path fill="#ffb82e" d="M14 12 20 13 37 31 34 34ZM38 12 32 13 15 31 18 34Z"/><path stroke="#ffcd44" stroke-width="3" d="M20 35 12 27M32 35 40 27M17 31 14 35M35 31 38 35"/></svg><span>Lig<b>Arena</b></span></button>
@@ -34,6 +35,7 @@ if (location.hostname === 'goko1433.github.io' && /^\/Clash(?:\/index\.html|\/)?
 <div id="message" role="status"></div>
 <div id="summary"></div>
 <div id="notice"></div>
+<div id="syncbar" hidden><span id="synctime"></span><button class="soft" data-action="refresh" id="syncnow" aria-label="Sıralamayı yenile"><i data-i="refresh-cw"></i> Yenile</button></div>
 <section id="intro" class="panel">
 <div class="welcome"><div><h2><i data-i="chart-no-axes-combined"></i>Efsane II grup dağılımı</h2><p>Haftalık turnuva · 100 oyuncu</p></div>
 <button class="soft" data-action="where"><i data-i="circle-question-mark"></i>Etiketim nerede?</button></div>

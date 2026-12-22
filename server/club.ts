@@ -9,7 +9,7 @@ type Row=Record<string,any>
 const valid=(t:unknown)=>typeof t==='string'&&/^#[0289PYLQGRJCUV]{3,15}$/.test(t)
 const enc=encodeURIComponent
 async function db(req:Row){
- const res=await fetch(base+'/rest/v1/rpc/la_request',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({req}),signal:AbortSignal.timeout(12000)})
+ const res=await fetch(base+'/rest/v1/rpc/'+(req.action==='resume'?'la_resume':'la_request'),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({req}),signal:AbortSignal.timeout(12000)})
  if(!res.ok){console.error('rpc',res.status,(await res.json().catch(()=>({}))).code);throw Error('storage')}
  return await res.json()
 }
@@ -94,19 +94,19 @@ async function clan(req:Row){
   }catch{return {error:'past'}}
  }
  if(req.action==='round'){
-  const g=await api(path+'/currentwar/leaguegroup',180)
+  const g=await api(path+'/currentwar/leaguegroup',45)
   const i=req.round-1, tags=g.rounds?.[i]?.warTags?.filter(valid).slice(0,5)||[]
   if(!tags.length||g.season!==req.season)return {error:'noRound'}
   let match=null
   for(let j=0;j<tags.length&&!match;j+=2){
-   const wars=await Promise.all(tags.slice(j,j+2).map((id:string)=>api('clanwarleagues/wars/'+enc(id))))
+   const wars=await Promise.all(tags.slice(j,j+2).map((id:string)=>api('clanwarleagues/wars/'+enc(id),10)))
    for(const w of wars){match=war(w,t,i+1,g.season);if(match)break}
   }
   if(!match)return {error:'noRound'}
   const out=await db({...req,action:'archive',wars:[match]})
   return out.error?out:{match}
  }
- const [c,w,g,log]=await Promise.all([api(path),api(path+'/currentwar'),api(path+'/currentwar/leaguegroup',180),api(path+'/warlog?limit=40',160)])
+ const [c,w,g,log]=await Promise.all([api(path),api(path+'/currentwar',10),api(path+'/currentwar/leaguegroup',45),api(path+'/warlog?limit=40',45)])
  if(c.tag!==t)return {error:c.err===404?'missing':c.err===429?'slow':'clash'}
  const current=war(w,t), group=g.clans?.find((v:Row)=>v.tag===t)
  const out=await db({...req,action:'archive',wars:current?[current]:[]})
@@ -130,7 +130,7 @@ Deno.serve(async(req:Request)=>{
   const raw=await req.text()
   if(raw.length>12000)return send({error:'invalid'})
   const b=JSON.parse(raw),action=b.action
-  if(!['login','signup','recover','change','logout','pulse','members','preferences','signout_member','unlock','lock','block','rotate','clan','past','season','round','save','history'].includes(action))return send({error:'invalid'})
+  if(!['login','signup','recover','resume','change','logout','pulse','members','preferences','signout_member','unlock','lock','block','rotate','clan','past','season','round','save','history'].includes(action))return send({error:'invalid'})
   const session=req.headers.get('x-arena')||''
   if(!['login','signup','recover'].includes(action)&&!/^[a-f0-9]{64}$/.test(session))return send({error:'expired'})
   const addr=req.headers.get('x-forwarded-for')?.split(',')[0]||'shared'

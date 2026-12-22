@@ -14,7 +14,8 @@ const groupAPI=(()=>{
  async function direct(tag,signal,scope=''){
   const key=session
   if(!key)throw Error('expired')
-  const res=await fetch(endpoint+'?tag='+enc(tag)+scope,{headers:{apikey:appKey,'x-arena':key},signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'})
+  const params='tag='+enc(tag)+scope
+  const res=await fetch(endpoint,{method:'POST',body:params,headers:{apikey:appKey,'x-arena':key},signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'})
   if(key!==session)throw Error('expired')
   if(res.status===401){onExpire?.();throw Error('expired')}
   if(!res.ok)throw Error(res.status===429?'busy':res.status===404?'not_found':'unavailable')
@@ -34,8 +35,8 @@ const groupAPI=(()=>{
  function sameLog(data,tag,g){
   return data&&data.tag===tag&&data.leagueGroupId===g.leagueGroupId&&String(data.seasonId)===String(g.seasonId)
  }
- async function query(tag,week,signal){
-  const result=await direct(tag,signal);
+ async function query(tag,week,signal,force=false){
+  const result=await direct(tag,signal,force?'&fresh=1':'');
   if(result.profile?.tag===tag){
    if(result.group&&!compatible(result.group,result.profile,week,true))return {profile:result.profile,backend:true,reason:'wrong_group'};
    return {...result,backend:true,log:sameLog(result.log,tag,result.group||{})?result.log:null}
@@ -47,7 +48,7 @@ const groupAPI=(()=>{
   const key=[state.backend,state.groupId,state.season,r.tag,r.a,r.d,r.cups].join('/');
   const prev=cache.get(key);
   if(!force&&prev&&prev.until>Date.now())return prev.log;
-  const res=await direct(r.tag,signal,'&group='+enc(state.groupId)+'&season='+enc(state.season))
+  const res=await direct(r.tag,signal,'&group='+enc(state.groupId)+'&season='+enc(state.season)+(force?'&fresh=1':''))
   if(res.error)throw Error(res.error)
   const data=res.log
   if(!sameLog(data,r.tag,{leagueGroupId:state.groupId,seasonId:state.season}))throw Error('group_changed');

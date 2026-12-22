@@ -175,3 +175,11 @@ body.guest .righttop{margin-left:auto}
  #join .gold,#join .soft{height:47px;flex:1;padding-inline:8px}
  #join .gold{flex:1.25}
 }
+
+#syncbar:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:0 3px;color:var(--muted);font-variant-numeric:tabular-nums;font-size:.82rem;line-height:1.55}
+#syncnow{flex:none;min-height:42px;padding:8px 13px;font-size:.82rem;gap:6px}
+#syncnow:disabled{opacity:.65}
+#syncnow .ico{width:16px}
+@media(max-width:430px){#synctime{max-width:20ch}#syncbar{font-size:.78rem}}
+#synctime{display:flex;flex-wrap:wrap;gap:1px 16px}
+.gapinfo{margin:-4px auto 10px;text-align:center;font-size:.8rem;color:#c4cfe5}

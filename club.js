@@ -5,6 +5,12 @@ const url='https://vhfwytsguugetlhnveox.supabase.co/functions/v1/club',apikey='s
 const h=esc,I=icon,roles={leader:'Lider',coLeader:'Yardımcı lider',admin:'Büyük',member:'Üye'}
 let token='',me=null,screen='login',target='account',data=null,tag='',players=[],selected=[],size=15,noteText='',revision=0,
  scope='all',warId='',sub='cwl',chosenSeason='',termM='',termP='',onlineOnly=false,dirty=false,loading=false,requests=0,info='',busyForm=false,memberTime=0
+// Keep the credential only for this tab. Roles and settings come from the server.
+const tabKey='ligarena.session.v1',playerKey='ligarena.openPlayer.v1'
+function inTab(key){try{return sessionStorage.getItem(key)||''}catch{return ''}}
+function storeTab(key,value=''){try{if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}catch{}}
+function forgetSession(){storeTab(tabKey);storeTab(playerKey)}
+window.addEventListener('la:home',()=>storeTab(playerKey))
 const can=()=>me&&(me.owner||me.helper)&&!me.change
 const label=()=>me?.owner?'Ana yönetici':me?.helper?'Yönetici yardımcısı':'Üye'
 const errors={denied:'Site bağlantısını kontrol et.',invalid:'Alanları kontrol et. Yeni parola en az 10 karakter, en fazla 72 bayt olmalı.',taken:'Bu e-posta kullanılamıyor.',login:'Giriş bilgilerini veya kurtarma kodunu kontrol et.',gate:'Panel parolası hatalı.',forbidden:'Bu bölüm için yetkin yok.',expired:'Oturum kapandı. Lütfen tekrar giriş yap.',slow:'İstek sınırına ulaştın. Bir süre sonra tekrar dene.',unavailable:'Sunucuya ulaşılamadı. Yeniden dene.',clash:'Supercell şu anda yanıt vermiyor.',missing:'Klan bulunamadı. Oyuncu etiketi yerine klan etiketini gir.',conflict:'Başka bir yönetici kadroyu değiştirdi. Son listeyi yükleyip seçimini yeniden yap.',private:'Klanın savaş günlüğü herkese açık değil.',noRound:'Bu tur için savaş bilgisi henüz yok.',past:'Geçmiş saldırı arşivi şu an yanıt vermiyor.',change:'İlk girişte parolanı yenile.'}
@@ -79,6 +85,7 @@ window.addEventListener('la:setting',e=>{
 window.addEventListener('la:player',e=>{
  if(!me||me.change||!valid(e.detail.tag))return
  const {name,tag}=e.detail
+ storeTab(playerKey,tag)
  settings.recent=[{name:String(name||tag),tag},...settings.recent.filter(x=>x.tag!==tag)].slice(0,6)
  syncPrefs()
 })
@@ -116,7 +123,7 @@ function memberActions(m){
 }
 
 function drop(){data=null;chosenSeason='';scope='all';sub='cwl';tag='';selected=[];noteText='';revision=0;dirty=false;requests++;loading=false;info='';popup.close();popup.innerHTML=''}
-function clear(){drop();me=null;token='';players=[];target='account';termM='';termP='';memberFilter='all';memberSort='seen';onlineOnly=false;updateTop();home();initPrefs();root.innerHTML=''
+function clear(){forgetSession();drop();me=null;token='';players=[];target='account';termM='';termP='';memberFilter='all';memberSort='seen';onlineOnly=false;updateTop();home();initPrefs();root.innerHTML=''
  $('#modal').replaceChildren()
  for(const id of ['ranking','feed','overview','pages','statusbox','feedtabs','stamp','coverage'])document.getElementById(id)?.replaceChildren()}
 function hide(){root.hidden=true;landing.hidden=false;document.body.classList.remove('in-club');popup.close();root.innerHTML='';scrollTo(0,0)}
@@ -221,12 +228,13 @@ async function openClan(t){
  loading=true;info='Önceki savaşlar yükleniyor…';drawClan()
  const notices=[]
  let missing=0
- try{
-  const prev=await api('past',{tag:t})
+ // Do not let the historical archive hold up the current league round.
+ const past=api('past',{tag:t}).then(prev=>{
   if(id!==requests)return
   prev.matches.forEach(mergeWar);data.seasons=prev.seasons||[]
- }catch(e){notices.push(e.message)}
- if(id!==requests)return
+  if(!warId)warId=data.wars[0]?.id||''
+  drawClan()
+ }).catch(e=>notices.push(e.message))
  const ready=result.rounds.filter(d=>d.ready).reverse()
  for(const d of ready){
   if(id!==requests)return
@@ -235,9 +243,12 @@ async function openClan(t){
   try{
    const x=await api('round',{tag:t,round:d.day,season:data.season})
    if(id!==requests)return
-   mergeWar(x.match)
+   mergeWar(x.match);drawClan()
   }catch{missing++}
  }
+ if(id!==requests)return
+ info='Önceki savaşlar yükleniyor…'
+ await past
  if(id!==requests)return
  if(missing)notices.push(missing+' lig turunun ayrıntıları henüz yok.')
  if(data.warError===403||data.logError===403)notices.push('Klanın savaş günlüğü gizli.')
@@ -449,7 +460,10 @@ function copyTeam(){
 }
 function setUser(x){
  const {session,code,...profile}=x
- if(session)token=session
+ if(session){
+  note('');token=session;forgetSession()
+  if(!profile.change)storeTab(tabKey,session)
+ }
  me=profile;updateTop();if(!me.change)initPrefs(profile.prefs)
  if(me.change)return go('change')
  const dest=me.owner&&target!=='clan'?'admin':target
@@ -476,7 +490,7 @@ root.addEventListener('submit',async ev=>{
  if(busyForm)return
  busyForm=true;const before=b.innerHTML;b.textContent='Bekle…';b.disabled=true;$('#cmsg').textContent=''
  try{
-  if(action==='clan'){await openClan(normalize(body.tag));return}
+  if(action==='clan'){b.textContent='Klan aranıyor…';await openClan(normalize(body.tag));return}
   if(action==='preferences'){
    const player=body.player.trim()?normalize(body.player):'',clan=body.clan.trim()?normalize(body.clan):''
    if((player&&!valid(player))||(clan&&!valid(clan)))throw Error('Oyuncu veya klan etiketi geçersiz.')
@@ -520,6 +534,7 @@ document.addEventListener('click',async ev=>{
  const [a,v]=b.dataset.c.split(':')
  if($('#cmsg'))$('#cmsg').textContent=''
  try{
+  if(a==='retryResume'&&!me){await resume();return}
   if(a==='close'){popup.close();return}
   if(a==='usecurrent'){$('#club [name=player]').value=s.profile?.tag||'';return}
   if(a==='track'&&valid(v)){popup.close();hide();load(v);return}
@@ -537,7 +552,8 @@ document.addEventListener('click',async ev=>{
    if(dirty&&!confirm('Kaydedilmemiş kadro silinsin mi?'))return
    await queue;if(syncProblem&&!confirm('Hesaba kaydedilmemiş bilgiler var. Yine de çıkılsın mı?'))return
    b.disabled=true
-   try{await api('logout')}finally{clear();hide();toast('Oturum kapatıldı')}
+   forgetSession()
+   try{await api('logout',{},true)}finally{clear();hide();toast('Oturum kapatıldı')}
    return
   }
   if(a==='copycode'){await navigator.clipboard.writeText($('#rc').textContent);toast('Kurtarma kodu kopyalandı');return}
@@ -582,6 +598,32 @@ document.addEventListener('click',async ev=>{
   }
  }catch(e){warn(e.message)}
 })
+async function resume(){
+ const saved=inTab(tabKey)
+ if(!/^[a-f0-9]{64}$/.test(saved)){forgetSession();return}
+ const player=inTab(playerKey)
+ token=saved
+ const buttons=[...document.querySelectorAll('[data-club]')]
+ buttons.forEach(b=>b.disabled=true)
+ note('Oturum doğrulanıyor…')
+ try{
+  const x=await api('resume')
+  if(token!==saved||me)return
+  note('')
+  if(!x.email||x.change){clear();go('login');return}
+  me=x;updateTop();initPrefs(x.prefs)
+  if(valid(player)){hide();load(player)}
+  else if(me.owner)go('admin')
+  else hide()
+ }catch(e){
+  note('')
+  if(token!==saved)return
+  token=''
+  if(e.message===errors.change){forgetSession();go('login');return}
+  $('#message').innerHTML='Oturum doğrulanamadı. <button class="soft" data-c="retryResume">Tekrar dene</button>'
+ }finally{buttons.forEach(b=>b.disabled=false)}
+}
 updateTop()
+resume()
 popup.onclose=()=>{popup.innerHTML=''}
 })();
