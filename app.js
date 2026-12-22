@@ -3,6 +3,10 @@ const $=s=>document.querySelector(s),icon=(name,size=19)=>`<svg width="${size}" 
 document.querySelectorAll('[data-i]').forEach(i=>i.outerHTML=icon(i.dataset.i));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function read(k,def){try{return JSON.parse(localStorage.getItem('ligarena.'+k))??def}catch{return def}}
+function remember(key,value){
+ if(!document.querySelector('#club'))return save(key,value)
+ window.dispatchEvent(new CustomEvent('la:setting',{detail:{key,value}}))
+}
 function save(k,v){try{localStorage.setItem('ligarena.'+k,JSON.stringify(v))}catch{}}
 const {rules,week,calc,example}=arenaModel,fmt=n=>n.toLocaleString('tr-TR'),percent=n=>n==null?'—':n>0&&n<.1?'&lt;%0,1':n<100&&n>99.9?'&gt;%99,9':'%'+fmt(+n.toFixed(1));
 const normalize=v=>{let s=v.trim();try{if(s.includes('://'))s=new URL(s).searchParams.get('tag')||'';s=decodeURIComponent(s)}catch{return ''}return '#'+s.replace(/\s/g,'').replace(/^#/,'').toUpperCase().replaceAll('O','0')};
@@ -141,6 +145,7 @@ async function load(tag,auto=false){
   if(!carry&&memberSelected)$('#dialog').close();
   const previousEvents=new Set(s.events);
   s={kind,tier:t,profile,rows,league,events,groupId,backend,source:data.source,week:start,season,checked:Date.now(),issue,reason,log};
+  if(!auto&&profile?.tag===tag)window.dispatchEvent(new CustomEvent('la:player',{detail:profile}));
   note('');render();beginCollection(carry,events.filter(e=>e.change&&!previousEvents.has(e)));schedule();
   if(carry&&memberSelected&&$('#dialog').open){
    const current=s.rows.find(r=>r.tag===memberSelected.tag);
@@ -256,11 +261,20 @@ function render(){
  $('#refresh').hidden=sample||manual;$('#refresh').classList.remove('spin');$('#filtertext').textContent=({all:'Tümü',fav:'Favoriler',...zoneTitle})[filter];
  table();feed();stamp()
 }
+function recentBattle(log,group=false){
+ const item=(log||[]).filter(x=>!x.change&&!x.auto&&!x.mirror&&x.stamp&&['def','atk'].includes(x.type)).sort((a,b)=>b.stamp-a.stamp)[0]
+ if(!item)return ''
+ const against=item.opp||item.oppTag||'Rakip'
+ const pair=group?(item.type==='def'?against+' → '+item.player:item.player+' → '+against):against
+ return `<div class="recent-battle"><div>${icon(item.type==='atk'?'swords':'shield',17)} ${group?'Son kayıtlı savaş':'Son savaş · '+(item.type==='atk'?'Saldırı':'Savunma')}</div>
+ <b dir="auto">${esc(pair)}</b><small>${esc(item.time)} · ${esc(item.stars??'—')} ★ · %${esc(item.dmg??'—')} · ${Number.isFinite(item.gain)?'+'+item.gain+' kupa':'Kupa yok'}</small></div>`
+}
 function insights(){
  const l=s.league,n=s.rows.length,att=s.rows.reduce((a,r)=>a+r.a,0),def=s.rows.reduce((a,r)=>a+r.d,0);
  const next=s.rows[l.up],last=s.rows[l.up-1];
  const best=[...s.rows].sort((a,b)=>b.chance-a.chance).slice(0,5);
  modal('Grup analizi',`<p>${esc(l.title)} · ${n} oyuncu ${s.groupId?' · '+esc(s.groupId):''}</p>
+ ${recentBattle(s.events,true)}
  ${metrics([['Kalan saldırı',fmt(n*l.max-att)],['Kalan savunma',fmt(n*l.max-def)],['Tahmini sınır',fmt(l.trends.median)+' kupa'],['Orta %80 aralığı',fmt(l.trends.floor)+'–'+fmt(l.trends.high)]])}
  <p>${next?'Yükselme sınırındaki '+esc(last.name)+' ile hemen arkasındaki '+esc(next.name)+' arasında '+fmt(last.cups-next.cups)+' kupa var.':''}</p>
  <h3>En yüksek yükselme ihtimalleri</h3>${best.map(r=>'<button class="wide" data-row="'+s.rows.indexOf(r)+'"><span>'+r.rank+'. '+esc(r.name)+'</span><b>'+percent(r.chance)+'</b></button>').join('')}
@@ -308,8 +322,9 @@ function modal(title,content){
 function toggleFav(p){
  if(!valid(p.tag))return;
  const old=isFav(p.tag);
+ if(!old&&favorites.length>=50){toast('En fazla 50 favori kaydedebilirsin.');return}
  favorites=old?favorites.filter(r=>r.tag!==p.tag):[{name:p.name,tag:p.tag},...favorites];
- save('favs',favorites);toast(old?'Favorilerden çıkarıldı':'Favorilere eklendi');render()
+ remember('favs',favorites);toast(old?'Favorilerden çıkarıldı':'Favorilere eklendi');render()
 }
 function detail(r){
  if(!r)return;
@@ -354,7 +369,7 @@ function paintMember(){
  const box=$('#journal');
  if(view==='analysis'){
   const need=r.delta==null?null:Math.max(0,1-r.delta);
-  box.innerHTML=metrics([['Yüzdelik dilim','İlk '+percent(r.top)],['Tahmini sıra',r.expectedRank?r.expectedRank+'.':'—'],['Tahmini son kupa',r.expected??'—'],['Birincilik şansı',percent(r.first)],['Ligde kalma',r.chance==null?'—':percent(Math.max(0,100-r.chance-r.risk))],['Düşme ihtimali',percent(r.risk)],['Kalan saldırı',hasCounts?max-r.a:'—'],['Kalan savunma',hasCounts?max-r.d:'—'],['Sınırla fark',r.delta==null?'—':(r.delta>0?'+':'')+r.delta],['En yüksek olası kupa',hasCounts?r.cups+(2*max-r.a-r.d)*40:'—']])+
+  box.innerHTML=recentBattle(selectedLog)+metrics([['Yüzdelik dilim','İlk '+percent(r.top)],['Tahmini sıra',r.expectedRank?r.expectedRank+'.':'—'],['Tahmini son kupa',r.expected??'—'],['Birincilik şansı',percent(r.first)],['Ligde kalma',r.chance==null?'—':percent(Math.max(0,100-r.chance-r.risk))],['Düşme ihtimali',percent(r.risk)],['Kalan saldırı',hasCounts?max-r.a:'—'],['Kalan savunma',hasCounts?max-r.d:'—'],['Sınırla fark',r.delta==null?'—':(r.delta>0?'+':'')+r.delta],['En yüksek olası kupa',hasCounts?r.cups+(2*max-r.a-r.d)*40:'—']])+
    (need!=null?'<p>'+(need?'Bugünkü yükselme sınırını geçmek için '+need+' kupa daha gerekiyor.':'Şu an yükselme sınırının üzerinde.')+' Sınır diğer oyuncuların sonuçlarıyla değişir.</p>':'')+
    '<p>Yükselme ve düşme olasılıkları 2.400 denemeden hesaplanır. Tüm hakların kullanılacağı varsayılır. Savaş kayıtları yüklenirken toplam kupalarla ön tahmin gösterilir.</p>';
  }else{
@@ -419,7 +434,7 @@ const actions={
  <p>2.400 simülasyonda tüm kalan hakların kullanılacağı varsayılır. Başlangıç ortalaması saldırıda 31, savunmada 9 kupadır. Saldırı ve savunma performansı ayrı tahmin edilir. Tüm saldırılar yüklenince ortalamalar gerçek kupa dağılımıyla güncellenir. Kalan saldırılar ve savunmalar rastgele eşleştirilir ve maç başına 40 kupa paylaştırılır. Eşit tahminlerde sıra kura ile belirlenir. Yüzdeler resmî sonuç veya garanti değildir.</p><button class="wide" data-action="import">Kendi grup listemi gir</button><button class="wide" data-action="sample">Örnek grubu incele</button>`),
  sample:()=>{$('#dialog').close();demo()},
  settings:()=>modal('Takip ayarları',`<label>Kontrol aralığı<select id="interval">${[10,15,30,60,0].map(t=>'<option value="'+t+'" '+(ttl===t?'selected':'')+'>'+(t?t+' saniye':'Sadece elle yenile')+'</option>').join('')}</select></label><p>Kontroller yalnızca sayfa görünürken çalışır. Veri kaynağı daha seyrek güncellenebilir.</p><button class="gold wide" data-action="saveSettings">Kaydet</button><button class="wide" data-action="import">Grup listesini içe aktar</button><details><summary>Veri bağlantısı</summary><p>Önce LigArena sunucusuyla Supercell grubu sorgulanır. Bağlantı hazır değilse ClashKing kayıtları kullanılır. Devam eden saldırılar gösterilemez.</p></details>`),
- saveSettings:()=>{ttl=Number($('#interval').value);save('ttl',ttl);$('#dialog').close();if(s.profile)load(s.profile.tag,true);toast('Takip ayarları kaydedildi')},
+ saveSettings:()=>{ttl=Number($('#interval').value);remember('ttl',ttl);$('#dialog').close();if(s.profile)load(s.profile.tag,true);toast('Takip ayarları kaydedildi')},
  import:()=>modal('Grup listesini gir',`<label>Lig<select id="tier">${Array.from({length:35},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===(s.tier&&s.tier<36?s.tier:35)?'selected':'')+'>'+rules(i+1).title+'</option>').reverse().join('')}</select></label><p>Her satıra isim veya etiket, kupa, yapılan saldırı ve alınan savunma sayısını gir. Excel tablosu ya da grup JSON verisi de yapıştırabilirsin.</p><textarea id="raw" rows="6" placeholder="Kartal, 523, 14, 11&#10;Fırtına, 492, 12, 10"></textarea><label class="check"><input type="checkbox" id="partial"> Eksik listeyle hesapla</label><p id="importerr"></p><button class="gold wide" data-action="applyImport">Yüzdeleri hesapla</button>`),
  applyImport
 };

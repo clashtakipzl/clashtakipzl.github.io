@@ -3,6 +3,7 @@ create schema arena;
 revoke all on schema arena from public, anon, authenticated;
 create table arena.people (
  id uuid primary key default gen_random_uuid(), email text unique not null, nickname text not null,
+ prefs jsonb not null default '{}'::jsonb,
  passhash text not null, recovery text, owner boolean not null default false,
  needs_change boolean not null default false, helper boolean not null default false,
  blocked boolean not null default false, created_at timestamptz not null default now(),
@@ -91,6 +92,10 @@ begin
    update arena.people set passhash=extensions.crypt(pw,extensions.gen_salt('bf',11)),needs_change=false,
    session_hash=encode(extensions.digest(secret,'sha256'),'hex'),helper=false where id=p.id returning * into p;
   elsif p.needs_change then return '{"error":"change"}';
+  elsif a='preferences' then
+   if jsonb_typeof(req->'prefs') is distinct from 'object' or pg_column_size(req->'prefs')>16000 then return bad;end if;
+   update arena.people set prefs=req->'prefs' where id=p.id;
+   return '{"ok":true}';
   elsif a='pulse' then
    delta:=greatest(0,extract(epoch from now()-p.seen)::int);
    update arena.people set total_secs=total_secs+case when p.active and delta<=100 then delta else 0 end,
@@ -103,9 +108,13 @@ begin
    update arena.people set helper=true where id=p.id returning * into p;
   elsif a='lock' then
    update arena.people set helper=false where id=p.id returning * into p;
-  elsif a in ('members','block','rotate') then
+  elsif a in ('members','block','rotate','signout_member') then
    if not p.owner then return denied;end if;
-   if a='block' then
+   if a='signout_member' then
+    update arena.people set session_hash=null,expires=null,helper=false,active=false,
+    total_secs=total_secs+case when active and seen>now()-interval '100 seconds' then greatest(0,extract(epoch from now()-seen)::int) else 0 end
+    where id=(req->>'id')::uuid and not owner;
+   elsif a='block' then
     update arena.people set blocked=(req->>'blocked')::boolean,helper=false where id=(req->>'id')::uuid and not owner;
    elsif a='rotate' then
     if length(pw)<10 or octet_length(pw)>72 then return bad;end if;
@@ -113,7 +122,7 @@ begin
     update arena.people set helper=false where helper;
    end if;
    select jsonb_agg(jsonb_build_object('id',id,'name',people.nickname,'email',email,'owner',owner,'helper',helper and expires>now(),
-    'blocked',blocked,'created',created_at,'login',last_login,'seen',seen,'online',coalesce(active and expires>now() and seen>now()-interval '100 seconds',false),
+    'sessionOpen',coalesce(expires>now(),false),'protected',recovery is not null,'player',prefs->>'player','blocked',blocked,'created',created_at,'login',last_login,'seen',seen,'online',coalesce(active and expires>now() and seen>now()-interval '100 seconds',false),
     'total',total_secs,'run',run_secs) order by seen desc nulls last) into v from arena.people;
    return jsonb_build_object('members',v);
   elsif a in ('permit','archive','save','history') then
@@ -149,7 +158,7 @@ begin
   update arena.people set recovery=encode(extensions.digest(code,'sha256'),'hex') where id=p.id;
  end if;
  return jsonb_strip_nulls(jsonb_build_object('name',p.nickname,'email',p.email,'owner',p.owner,'helper',p.helper,'blocked',p.blocked,
- 'change',p.needs_change,'session',secret,'code',code));
+ 'prefs',case when a='pulse' then null else p.prefs end,'change',p.needs_change,'session',secret,'code',code));
 end $$;
 revoke all on function public.la_request(jsonb) from public,anon,authenticated;
 grant execute on function public.la_request(jsonb) to service_role;

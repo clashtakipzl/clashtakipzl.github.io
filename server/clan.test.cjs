@@ -36,3 +36,10 @@ test('group standings count wins and show raw stars separately',()=>{
  const ranked=standings([{a,b},{a,b:{...b,stars:45,damage:100}}])
  assert.deepEqual(ranked.map(r=>[r.name,r.points,r.stars,r.against,r.wins,r.draws]),[['A',100,90,89,1,1],['B',89,89,90,0,1]])
 })
+test('most recent finished war ignores live and preparation rounds and input ordering',()=>{
+ const {lastFinished}=require('../clan-model.js')
+ const recent={...base,end:'20261209T130000.000Z'}
+ const active={...base,end:'20261210T150000.000Z',state:'inWar'}
+ assert.equal(lastFinished([active,recent,{...base,end:'20261130T200000.000Z'},{...active,state:'preparation'}]),recent)
+ assert.equal(lastFinished([active]),null)
+})

@@ -29,3 +29,9 @@ Her oyuncu seçildiğinde sunucu aktif grubu ve turnuvayı tekrar doğrular. Gru
 - Oyuncunun aldığı yıldız, kendi saldırılarının toplamıdır. Verdiği yıldız, her savaşta köyüne yapılan en iyi rakip saldırısının yıldızlarının toplamıdır. Grup tablosu galibiyet başına 10 bonus yıldız içerir. Hazırlık aşaması kaçan hak olarak sayılmaz.
 
 Yerel testler için `node --test server/*.test.cjs` çalıştırın.
+
+## Hesap ve erişim
+
+Normal üyelerin kayıtları, toplu üye listesinden ayrı tutulur. Üyeler **Hesabım** üzerinden oyuncu ve klan etiketlerini kaydedebilir. Son altı başarılı oyuncu sorgusu, en fazla 50 favori ve yenileme ayarı hesapla eşitlenir. Oturum dışındaki favoriler cihazda ayrı kalır. Yardımcı erişimi için kişisel üyelikten sonra **Hesabım → Erişim kodu** kullanılır. Ana yönetici, üyelerin oturumlarını sonlandırabilir. Üye parolaları ve kurtarma kodları okunamaz.
+
+Lig sonuçlarındaki son savaş kartı yalnızca tamamlanmış ve ayrıntıları bulunan maçları dikkate alır. Hazırlıklar ve devam eden maçlar bu kartın yerini almaz.

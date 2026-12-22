@@ -102,3 +102,59 @@ button.history:disabled,.pick button:disabled:first-child{opacity:.76}
 @media(max-width:820px){.resultsgrid{grid-template-columns:1fr}.ctabs.sub button{font-size:.83rem}.ctabs.sub svg{display:none}}
 @media(max-width:600px){.leaguefig strong{font-size:1.23rem}.leaguefig{gap:2px}.cteam,.cteam.cthead{font-size:.77rem;padding:12px 0;grid-template-columns:minmax(0,1fr) 7% 13% 15% 15%;gap:3px}.seasonbar{align-items:center}#club .seasonbar h2{font-size:1.04rem}#club .seasonbar select{font-size:.92rem;padding:7px;max-width:46%;height:41px}
 .ctabs.sub button{font-size:.77rem;line-height:1.15;padding:5px 2px}.ctabs.sub button:first-child{flex:1.15}.ctabs.sub button:last-child{flex:.72}#club .seasonhero p{font-size:.8rem}.cteam b{font-weight:950}.leaguefig small{font-size:.68rem!important}}
+
+/* Account navigation and war summaries */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+body>header{padding-top:env(safe-area-inset-top)}
+#rolebar{border-top:1px solid #504123;background:linear-gradient(100deg,#33291c,#181c27 90%);color:#ffd071;font-size:.87rem}
+#rolebar .wrap,#rolebar span,.last-war h3,.recent-battle>div,.last-numbers,.last-numbers span{display:flex;align-items:center;gap:8px}
+#rolebar .wrap{justify-content:space-between;min-height:40px}
+#rolebar span{font-weight:950}
+#rolebar button{min-height:40px;color:#ffe8b2}
+#club .accountgrid input,#club .accountgrid select,#club .authform input,#club input[type=search]{font-size:16px}
+.accountgrid .usecode{border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin:18px 0 10px}
+#club .usecode summary{margin:6px 0}#club .usecode form{margin:10px 0 16px}
+.shortcut{text-align:left}.shortcut .ico,.recent-battle .ico,.last-war h3 .ico{color:var(--gold)}
+#club .mfilters{display:flex;gap:10px;margin:0 0 14px}
+#club .mfilters select{flex:1}
+#club .last-war{background:radial-gradient(ellipse at top right,#21335090,transparent 65%),#141c29;border-color:#344159;margin-bottom:16px}
+#club .last-war .cbar{margin-bottom:5px}
+#club .last-war h3{font-size:1.02rem}
+.result-pill{padding:5px 10px;background:#30394b;border-radius:9px;font-size:.8rem;font-weight:900}
+.result-pill.won{color:#72ebbc;background:#163b33}
+.result-pill.lost{color:#ffaaa6;background:#48252e}
+.last-war .vs{margin-block:20px}.last-war .vs>div{min-width:0}.last-war .vs b{min-height:1.5em;display:block}
+.last-numbers{justify-content:space-evenly;border-block:1px solid #303c55;padding:13px 0;font-size:.91rem;color:var(--muted)}
+.last-numbers b{color:white}.last-war .cnav{justify-content:center;margin-top:14px;padding:12px}
+.recent-battle{background:linear-gradient(115deg,#1c2a43,#172135);border:1px solid #354b6b;border-radius:14px;padding:14px;margin:14px 0;overflow-wrap:anywhere}
+.recent-battle>div{color:#ffcb65;font-size:.81rem;font-weight:900}.recent-battle b{display:block;margin-top:8px}
+.recent-battle small{color:#ced9ec}#cdialog .mini-table{margin-top:10px}
+#cdialog .ranked{font-size:.85rem}#cdialog .ranked small{font-size:.69rem}
+#cdialog .cstats strong{font-size:1rem}
+#club .last-empty{margin-bottom:14px}
+@media(max-width:1050px) and (min-width:721px){.top nav,.top .righttop,.top{gap:13px}.top .brand{font-size:1.4rem}.top nav button{font-size:.85rem}}
+@media(max-width:720px){
+ #rolebar{font-size:.79rem}#rolebar button{gap:4px}#rolebar span{gap:6px}
+ #club,.accountgrid{scroll-margin-top:8px}
+ .last-numbers span{flex-direction:column;gap:2px;font-size:.78rem}
+ #club .last-war .cbar{flex-wrap:wrap}#club .last-war h3{font-size:.94rem}
+ #club .last-war .vs{gap:6px;font-size:.88rem}.last-war .vs strong{font-size:1.6rem}
+ .result-pill{font-size:.72rem;padding:5px 8px}
+ #club .mfilters select{font-size:16px;padding:8px}
+ #cdialog .ranked{font-size:.76rem}#cdialog .ranked.cthead{font-size:.68rem}#cdialog .ranked span:last-child{font-size:.71rem}
+ #cdialog .mini-table{margin-inline:-7px}
+ dialog{max-height:86vh;max-height:86dvh;overscroll-behavior:contain}
+ #club .ctabs button{min-height:44px}
+ #club .mrow .soft,#club .soft,#cdialog .soft{min-height:44px}
+ .top nav{gap:4px}.top nav button:nth-child(2),.top nav button{font-size:.82rem}
+ #club .ctabs.sub{scroll-margin-top:8px}
+}
+@media(max-width:374px){
+ .top nav button:nth-child(2),.top nav button{font-size:.75rem}
+ #rolebar{font-size:.72rem}
+ #cdialog{padding:14px}#cdialog .mini-table{margin-inline:-4px}
+ #club .mfilters{flex-direction:column}#club .mfilters select{flex:auto}
+ #club .last-war h3{font-size:.84rem}
+}
+

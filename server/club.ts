@@ -128,7 +128,7 @@ Deno.serve(async(req:Request)=>{
   const raw=await req.text()
   if(raw.length>12000)return send({error:'invalid'})
   const b=JSON.parse(raw),action=b.action
-  if(!['login','signup','recover','change','logout','pulse','members','unlock','lock','block','rotate','clan','past','season','round','save','history'].includes(action))return send({error:'invalid'})
+  if(!['login','signup','recover','change','logout','pulse','members','preferences','signout_member','unlock','lock','block','rotate','clan','past','season','round','save','history'].includes(action))return send({error:'invalid'})
   const session=req.headers.get('x-arena')||''
   if(!['login','signup','recover'].includes(action)&&!/^[a-f0-9]{64}$/.test(session))return send({error:'expired'})
   const addr=req.headers.get('x-forwarded-for')?.split(',')[0]||'shared'
@@ -137,6 +137,15 @@ Deno.serve(async(req:Request)=>{
   for(const k of ['email','name','password','code','current','id','tag','season']){
    if(b[k]!==undefined){if(typeof b[k]!=='string'||b[k].length>200)return send({error:'invalid'});payload[k]=b[k]}
   }
+  if(action==='preferences'){
+   const p=b.prefs
+   if(!p||![0,10,15,30,60].includes(p.interval)||!Array.isArray(p.favs)||!Array.isArray(p.recent)||
+    p.favs.length>50||p.recent.length>6||!(p.player===''||valid(p.player))||!(p.clan===''||valid(p.clan)))return send({error:'invalid'})
+   const clean=(rows:Row[])=>rows.map(x=>({tag:x.tag,name:x.name.slice(0,48)}))
+   if(![...p.favs,...p.recent].every(x=>x&&valid(x.tag)&&typeof x.name==='string'))return send({error:'invalid'})
+   payload.prefs={player:p.player,clan:p.clan,interval:p.interval,favs:clean(p.favs),recent:clean(p.recent)}
+  }
+  if(action==='signout_member'&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(b.id))return send({error:'invalid'})
   if(action==='block'){
    if(typeof b.blocked!=='boolean'||!/^[0-9a-f-]{36}$/.test(b.id))return send({error:'invalid'})
    payload.blocked=b.blocked

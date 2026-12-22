@@ -48,6 +48,9 @@ const WarBook=(()=>{
   }
   return [...groups.values()].sort((a,b)=>b.points-a.points||b.damage-a.damage)
  }
- return {events,ranking,outcome,standings}
+ function lastFinished(wars){
+  return wars.filter(w=>w.state==='warEnded'&&w.end).reduce((last,w)=>!last||w.end>last.end?w:last,null)
+ }
+ return {events,ranking,outcome,standings,lastFinished}
 })();
 if(typeof module!=='undefined')module.exports=WarBook;
