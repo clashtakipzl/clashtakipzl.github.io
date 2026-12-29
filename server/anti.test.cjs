@@ -23,3 +23,12 @@ test('several confirmed holds rank higher than one isolated success',()=>{
  const sorted=rates({rows,events}).sort((a,b)=>b.lower-a.lower)
  assert.equal(sorted[0].tag,'b')
 })
+test('new attack pattern changes the plan only for sufficiently large, distinct dated samples',()=>{
+ const waves=Array.from({length:40},(_,date)=>({attack:true,date,stars:2,code:date<26?'u8x132':'u10x8'}))
+ const current=model.learn(waves)
+ assert.equal(current.trend.override,true)
+ assert.equal(current.trend.now,14)
+ assert.equal(current.style,'air')
+ assert.equal(model.learn(waves.slice(1)).style,'ground')
+ assert.equal(model.learn(waves.map(x=>({...x,date:1}))).trend,null)
+})

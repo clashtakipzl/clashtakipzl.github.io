@@ -6,6 +6,7 @@ const counterPlan=(()=>{
  function learn(rows){
   const units=new Map(),types={air:0,ground:0,mixed:0}
   let used=0,perfect=0
+  const timed=[]
   for(const row of rows){
    const army=book.decode(row.code)
    if(!army||row.attack!==true||!Number.isInteger(row.stars)||row.stars>3||row.stars<0)continue
@@ -13,6 +14,7 @@ const counterPlan=(()=>{
    if(!core.length)continue
    const sum=core.reduce((s,t)=>s+t.weight,0),flight=core.reduce((s,t)=>s+(sky.has(t.id)?t.weight:0),0)/sum
    const type=flight>=.60?'air':flight<=.30?'ground':'mixed'
+   if(Number.isFinite(row.date))timed.push({date:row.date,type})
    types[type]++;used++;perfect+=+(row.stars===3)
    const counted=new Set()
    for(const t of core){
@@ -29,7 +31,21 @@ const counterPlan=(()=>{
   }
   list.sort((a,b)=>b.score-a.score||b.num-a.num)
   const style=types.air/used>=.5&&types.air>types.ground?'air':types.ground/used>=.5&&types.ground>types.air?'ground':'mixed'
-  return {style,used,total:rows.length,units:list,types,perfect}
+  const n=Math.min(100,Math.floor(timed.length/2))
+  let trend=null
+  if(n>=20){
+   timed.sort((a,b)=>b.date-a.date)
+   const groups=[timed.slice(0,n),timed.slice(n,n*2)]
+   if(groups[0][n-1].date>groups[1][0].date){
+    const deltas=Object.keys(types).map(type=>{
+     const [now,then]=groups.map(g=>g.filter(r=>r.type===type).length)
+     return {type,now,then,n,delta:now-then}
+    }).sort((a,b)=>b.delta-a.delta||b.now-a.now)
+    const change=deltas[0]
+    if(change.delta>0)trend={...change,override:change.type!==style&&change.delta/n>=.15&&change.now/n>=.6}
+   }
+  }
+  return {style:trend?.override?trend.type:style,trend,used,total:rows.length,units:list,types,perfect}
  }
  function parse(code){
   const m=/^(1[0-9]|[4-9])-(air|ground|mixed)-([0-9]|1[01])$/.exec(code||'')
@@ -103,7 +119,7 @@ else (()=>{
   const x=state,m=x.model
   const mode=x.style||m.style
   const choices=Object.keys(styleNames)
-  const units=m.units.slice(0,5)
+  const units=m.units.slice(0,5),trend=m.trend
   const list=[...(x.catalog||[]),...fallback].filter(item=>item.th===x.th&&defenseBook.linkOK(item.link)&&item.link.includes('id=TH'+x.th+'%3A')&&/^https:\/\/clashcodes\.com\/[a-z0-9-]+$/.test(item.source)&&choices.includes(item.type))
   const unique=Array.from(new Map(list.map(t=>[t.link.split('id=')[1],t])).values()).sort((a,b)=>Number(b.type===mode)-Number(a.type===mode))
   const best=unique.filter(u=>u.type===mode||u.type==='mixed')
@@ -115,6 +131,7 @@ else (()=>{
    <p role="status">${h(x.status)}</p>
    ${m.used?`<div class="am-box"><div class="dx-cap">${icon('swords',16)} Saldırı eğilimi <small>${m.used} / ${m.total} kod</small></div>
     <div class="dx-values">${choices.map(k=>`<span><small>${styleNames[k]}</small><b>${percent(100*m.types[k]/m.used)}</b></span>`).join('')}</div>
+    ${trend?`<div class="dx-note"><b>${styleNames[trend.type]} saldırıları artıyor</b>Önceki ${trend.n} saldırıda ${percent(100*trend.then/trend.n)} → son ${trend.n} saldırıda ${percent(100*trend.now/trend.n)}.${trend.override&&!x.style?' Otomatik plan son eğilime uyarlandı.':''}</div>`:''}
     <div class="am-bars">${units.map(u=>`<div><div><b>${h(u.name)}</b><small>${u.num} maç · ${u.triples} üç yıldız</small></div><div class="am-line"><i style="width:${100*u.num/m.used}%"></i></div></div>`).join('')}</div>
     <p>Çubuklar kullanım sıklığını gösterir. Sıralamada kullanım, kapasite payı ve üç yıldız başarısı birlikte değerlendirilir.</p></div>`:''}
     <div class="am-box"><div class="dx-cap">${icon('shield-check',17)} Yerleşim planı <small>Varyasyon ${x.seed+1}/12</small></div>
@@ -131,8 +148,8 @@ else (()=>{
     <a class="am-source" href="${h(pick.source)}" rel="noopener noreferrer" target="_blank">Görüntü ve kaynak ↗</a>
     <div class="lu-buttons"><a class="gold" href="${h(pick.link)}" rel="noopener noreferrer" target="_blank">Oyunda aç</a><button class="soft" data-am="copy">Linki kopyala</button></div>
     ${best.length>1?`<button class="wide" data-am="next">Sonraki düzen · ${x.pick%best.length+1} / ${best.length}</button>`:''}`:'<p>Bu seviyeye uygun doğrulanabilir bağlantı bulunamadı.</p>'}
-    <small>${x.checked?'Kaynak kontrolü · '+clock(x.checked):x.wait?'Kaynak aranıyor…':'Canlı liste alınamadı · Kayıtlı seçki'}</small></div>
-    <details><summary>Analiz nasıl güncelleniyor?</summary><p>Açık ve görünürken 15 dakikada bir güncellenir. Bu haftanın grubu ve oyuncu başına son 50 kayıt kullanılır. Kodu bulunmayan maçlar ve savunma kayıtları sıralamaya katılmaz. Oyuncu havuzu büyüdükçe daha fazla sorgu yapılır.</p><p>Birliğin kullanıldığı maç oranı %35, ortalama kapasite payı %65 ağırlık taşır. Başarı etkisi az örnekte genel ortalamaya yaklaştırılır. Hava birlikleri kapasitenin %60 ve üzerini oluşturuyorsa hava, %30 ve altındaysa kara sayılır. Baskın tür yoksa dengeli plan seçilir. Kaynak listesi sunucuda altı saate kadar saklanabilir.</p></details>`
+    <small>${x.checked?'Son bağlantı taraması · '+new Date(x.checked).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})+' '+clock(x.checked):x.wait?'Kaynak aranıyor…':'Canlı liste alınamadı · Kayıtlı seçki'}</small></div>
+    <details><summary>Analiz nasıl güncelleniyor?</summary><p>Açık ve görünürken 15 dakikada bir güncellenir. Bu haftanın grubu ve oyuncu başına son 50 kayıt kullanılır. Kodu bulunmayan maçlar ve savunma kayıtları sıralamaya katılmaz. Oyuncu havuzu büyüdükçe daha fazla sorgu yapılır.</p><p>Birliğin kullanıldığı maç oranı %35, ortalama kapasite payı %65 ağırlık taşır. Başarı etkisi az örnekte genel ortalamaya yaklaştırılır. Hava birlikleri kapasitenin %60 ve üzerini oluşturuyorsa hava, %30 ve altındaysa kara sayılır. Baskın tür yoksa dengeli plan seçilir. En az 40 tarihli kayıtta son iki eşit örnek karşılaştırılır. Örnek başına en fazla 100 saldırı kullanılır. Bir tür en az 15 yüzde puan artarak son örnekte %60 veya üstüne çıkarsa otomatik plan o türe geçer.</p><p>BB 18 ve 19 için sunucu, uygulama kapalıyken de 6 saatte bir düzen arar. Son 7 günde bulunan bağlantılar listelenir. Diğer seviyeler açıldığında taranır.</p></details>`
   x.chosen=pick?.link
   $('#am-th').onchange=e=>{x.th=+e.target.value;x.pick=0;catalog(x)}
   $('#am-scope').onchange=e=>{x.count=+e.target.value;read(x,false)}

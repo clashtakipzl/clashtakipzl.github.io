@@ -25,3 +25,27 @@ test('authenticated catalog uses fixed sources, exact TH and cached results',asy
  await read(19);assert.equal(external,2)
  auth=false;assert.equal((await read(19)).error,'restricted')
 })
+test('nightly research requires a pending ticket and does not return the archive to the worker caller',async()=>{
+ const prev=globalThis.fetch
+ let calls=0,stored=[]
+ globalThis.fetch=async (url,opts)=>{
+  if(!url.endsWith('/la_research'))return prev(url,opts)
+  const {p}=JSON.parse(opts.body)
+  if(p.op==='claim')return Response.json({th:++calls===2?19:null})
+  if(p.op==='record'){stored=p.items;return Response.json({found:stored.length})}
+  return Response.json({items:stored,checked:Date.now()})
+ }
+ try{
+  const run=()=>handler(new Request('https://test.invalid/',{method:'POST',headers:{'x-research':'scheduled'},body:JSON.stringify({ticket:'1'.repeat(36)})}))
+  const before=external
+  assert.equal((await run()).status,403);assert.equal(external,before)
+  assert.deepEqual(await (await run()).json(),{th:19,count:1})
+  assert.equal((await run()).status,403)
+  assert.equal(stored[0].link,valid)
+  auth=true
+  const after=external
+  assert.deepEqual((await read(19)).items,stored);assert.equal(external,after)
+  auth=false
+  assert.equal((await read(19)).error,'restricted')
+ }finally{globalThis.fetch=prev}
+})

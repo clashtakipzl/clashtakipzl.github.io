@@ -37,8 +37,35 @@ function catalog(th:number){
  task.then(x=>{if(!x.items.length)cache.delete(th)})
  return task
 }
+async function research(p:unknown){
+ const result=await fetch(base+'/rest/v1/rpc/la_research',{method:'POST',headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({p}),signal:AbortSignal.timeout(4000)})
+ if(!result.ok)throw Error('research')
+ return await result.json()
+}
+async function current(th:number){
+ if(th===18||th===19){
+  const saved=await research({op:'read',th}).catch(()=>null)
+  if(saved?.items?.length&&saved.checked>Date.now()-7*3600000)return saved
+  const live=await catalog(th)
+  if(live.items.length||!saved?.items?.length)return live
+  return saved
+ }
+ return await catalog(th)
+}
+async function scheduled(req:Request){
+ try{
+  const {ticket}=await req.json()
+  if(!/^[a-f0-9-]{36}$/.test(ticket))return new Response(null,{status:403})
+  const {th}=await research({op:'claim',ticket})
+  if(th!==18&&th!==19)return new Response(null,{status:403})
+  const data=await collectCatalog(th)
+  const recorded=await research({op:'record',th,items:data.items})
+  return Response.json({th,count:recorded.found})
+ }catch{return new Response(null,{status:503})}
+}
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get('origin')||''
+ if(!origin&&req.method==='POST'&&req.headers.get('x-research')==='scheduled')return scheduled(req)
  if(!originSet.has(origin))return new Response(null,{status:403})
  const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'apikey, content-type, x-arena','Access-Control-Allow-Methods':'OPTIONS, POST','Vary':'Origin','Cache-Control':'no-store'}
  const send=(obj:unknown,status=200)=>Response.json(obj,{status,headers})
@@ -57,7 +84,7 @@ Deno.serve(async(req:Request)=>{
   const result=await fetch(base+'/rest/v1/rpc/la_defense',{method:'POST',headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({req:{session,op,group,tag,season,link,revision,photo}}),signal:AbortSignal.timeout(14000)})
   if(!result.ok)return send({error:'unavailable'},503)
   const data=await result.json()
-  if(browse&&!data.error&&Array.isArray(data.items))return send(await catalog(th))
+  if(browse&&!data.error&&Array.isArray(data.items))return send(await current(th))
   return send(data)
  }catch{return send({error:'unavailable'},503)}
 })
