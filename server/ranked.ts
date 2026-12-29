@@ -14,6 +14,37 @@ function limited(req:Request){
 }
 type Item=Record<string,any>
 const groupTag=(s:string)=>s.startsWith('#')?s:'#'+s
+// Match only weekly group records, never the visitor's home-village profile.
+// Some feeds expose no layout fields. Do not infer a layout from statistics or a player tag.
+function layoutIn(row:Item|undefined){
+ if(!row||typeof row!=='object')return
+ const link=/^https:\/\/link\.clashofclans\.com\/(?:[a-zA-Z-]{2,8}\/?)?\?action=OpenLayout&id=(?:TH\d{1,2})(?:%3A|:)[A-Za-z0-9%:_=-]{8,180}$/i
+ for(const [key,value] of Object.entries(row)){
+  if(!/(layout|defenseBase|defensiveBase|baseLink|baseImage)/i.test(key)||/home|builder|previous|old|next|offense/i.test(key))continue
+  const values=typeof value==='object'&&value?Object.values(value):[value]
+  for(const raw of values){
+   if(typeof raw!=='string'||raw.length>300)continue
+   const url=/^TH\d{1,2}(?:%3A|:)/i.test(raw)?'https://link.clashofclans.com/tr/?action=OpenLayout&id='+raw.replace(/:/g,'%3A'):raw
+   if(link.test(url))return {link:url}
+   if(/^https:\/\/api-assets\.clashofclans\.com\/(?:layouts|bases)\/[a-z0-9_/-]+\.(?:png|webp|jpe?g)$/i.test(url))return {image:url}
+  }
+ }
+}
+function layoutReport(g:Item,tag:string){
+ const member=g.members.find((m:Item)=>m.playerTag===tag)
+ if(!member)return
+ const layouts=new Map<string,Item>()
+ const found=(t:string,v:Item|undefined)=>{if(v&&valid(t))layouts.set(t,v)}
+ for(const row of g.members)found(row.playerTag,layoutIn(row))
+ const defs=Array.isArray(g.defenseLogs)?g.defenseLogs:[]
+ for(const entry of defs)if(!entry.automatic)found(tag,layoutIn(entry))
+ for(const entry of g.attackLogs||[]){
+  if(entry.automatic||!g.members.some((m:Item)=>m.playerTag===entry.opponentPlayerTag))continue
+  const defense=Object.fromEntries(Object.entries(entry).filter(([k])=>/^(defend|opponent|defense|defensive)/i.test(k)))
+  found(entry.opponentPlayerTag,layoutIn(defense))
+ }
+ return {members:g.members.length,defenses:defs.length,items:[...layouts].map(([player,asset])=>({tag:player,...asset}))}
+}
 function logList(rows:Item[]=[]){
  return rows.map(e=>({
   time:e.creationTime??e.battleTime??e.time,opponent:{name:e.opponentName,tag:e.opponentPlayerTag},
@@ -68,7 +99,7 @@ export async function ranked(req:Request){
   if(level<0)return reply({error:'expired'},401)
  }catch{return reply({error:'unavailable'},503)}
  if(q.get('status')==='1')return reply({configuration:status})
- const cacheId=view==='leaders'?'leaders':view==='battles'?'battles|'+tag:[tag,scope,season,batch.join(',')].join('|')
+ const cacheId=view==='leaders'?'leaders':view==='battles'?'battles|'+tag:[level>=3,tag,scope,season,batch.join(',')].join('|')
  const old=memo.get(cacheId)
  if(view!=='battles'&&!batch.length&&old&&old.until>Date.now()&&q.get('fresh')!=='1')return reply(old.body)
  const snapshotKey='group|'+tag+'|'+scope+'|'+season
@@ -152,13 +183,13 @@ export async function ranked(req:Request){
    const read=async(member:string)=>{
     const row=g.members.find((m:Item)=>m.playerTag===member)
     const count=(row.attackWinCount||0)+(row.attackLoseCount||row.attackLossCount||0)
-    const cacheKey='attacks|'+[id,sid,member,count].join('|')
+    const cacheKey='attacks|'+[level>=3,id,sid,member,count].join('|')
     const previous=memo.get(cacheKey)
     if(previous&&previous.until>Date.now())return previous.body
     try{
      const other=member===tag?g:await api('leaguegroup/'+enc(id)+'/'+sid+'?playerTag='+enc(member))
      if(!other.members?.some((m:Item)=>m.playerTag===member)||!Array.isArray(other.attackLogs))return null
-     const record={tag:member,attacks:logList(other.attackLogs)}
+     const record={tag:member,attacks:logList(other.attackLogs),layout:level>=3&&other!==known?.group?layoutReport(other,member):undefined}
      if(record.attacks.length===count&&record.attacks.every((e:Item)=>!e.automatic))memo.set(cacheKey,{body:record,until:Date.now()+180000})
      return record
     }catch{return null}
@@ -174,7 +205,7 @@ export async function ranked(req:Request){
    if(memo.size>250)memo.clear()
    return reply({leagueGroupId:id,seasonId:sid,records:results})
   }
-  const log={tag,leagueGroupId:id,seasonId:sid,attacks:logList(g.attackLogs),defenses:logList(g.defenseLogs)}
+  const log={tag,leagueGroupId:id,seasonId:sid,layout:level>=3?layoutReport(g,tag):undefined,attacks:logList(g.attackLogs),defenses:logList(g.defenseLogs)}
   const group={leagueGroupId:id,seasonId:sid,league:p.leagueTier,members:g.members.map((m:Item)=>({
    tag:m.playerTag,name:m.playerName,clanName:m.clanName,townHallLevel:m.townHallLevel??m.townHall,leagueTrophies:m.leagueTrophies,
    attackWins:m.attackWinCount,attackLosses:m.attackLoseCount??m.attackLossCount,defenseWins:m.defenseWinCount,

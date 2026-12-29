@@ -51,6 +51,11 @@ function beginCollection(carry,delta=[]){
  }
  showCollection(c);if(!c.busy)collect(c)
 }
+function applyLayouts(report,tag){
+ if(!report||!s.maps||!s.scanned||report.members!==s.rows.length||!Array.isArray(report.items)||portal.level()<3)return;
+ s.scanned.add(tag);
+ for(const item of report.items)if(s.rows.some(r=>r.tag===item.tag))s.maps.set(item.tag,item)
+}
 function showCollection(c){
  if(!c||collection!==c)return;
  const members=new Map(s.rows.map(r=>[r.tag,r])),all=[];
@@ -83,7 +88,7 @@ function showCollection(c){
  }else {feed();stamp()}
 }
 async function collect(c){
- if(c!==collection||c.busy||document.hidden)return;
+ if(c!==collection||c.busy||document.hidden||navigator.onLine===false)return;
  clearTimeout(collectorTimer);
  const priority=r=>c.priority.has(r.tag)?0:isFav(r.tag)?1:2;
  const pending=s.rows.filter(r=>r.a>0&&(c.attacks.get(r.tag)?.length||0)<r.a&&(c.retry.get(r.tag)||0)<Date.now()).sort((a,b)=>priority(a)-priority(b)).slice(0,8);
@@ -100,6 +105,7 @@ async function collect(c){
   for(const data of records){
    const r=s.rows.find(r=>r.tag===data.tag);
    if(!r||!Array.isArray(data.attacks))continue;
+   applyLayouts(data.layout,r.tag);
    c.attacks.set(r.tag,groupAPI.matchSnapshot(c.attacks.get(r.tag),data.attacks,r.a))
   }
   failed=!records.length;
@@ -160,8 +166,9 @@ async function load(tag,auto=false,force=false){
   if(!carry||!auto)reset();
   if(force&&collection)collection.retry.clear();
   if(!carry&&memberSelected)$('#dialog').close();
-  const previousEvents=new Set(s.events);
-  s={kind,tier:t,profile,legend:data.legend,rows,league,events,groupId,backend,source:data.source,week:start,season,checked:Date.now(),requested,issue,reason,log,force};
+  const previousEvents=new Set(s.events),maps=carry?s.maps:new Map(),scanned=carry?s.scanned:new Set();
+  s={kind,maps,scanned,tier:t,profile,legend:data.legend,rows,league,events,groupId,backend,source:data.source,week:start,season,checked:Date.now(),requested,issue,reason,log,force};
+  applyLayouts(log?.layout,tag);
   if(!auto&&profile?.tag===tag)window.dispatchEvent(new CustomEvent('la:player',{detail:profile}));
   note('');render();beginCollection(carry,events.filter(e=>e.change&&!previousEvents.has(e)));schedule();
   if(carry&&memberSelected&&$('#dialog').open){
@@ -263,7 +270,7 @@ function stamp(){
 }
 const zoneTitle={up:'Yükselme',stay:'Ligde kalma',down:'Düşme'};
 function render(){
- window.defenseView?.check();
+ window.defenseView?.check();window.antiCheck?.();
  const l=s.league,p=s.profile,landing=s.kind==='landing',empty=s.kind==='missing',sample=s.kind==='demo',manual=s.kind==='manual';
  const me=p&&s.rows.find(r=>r.tag===p.tag);
  document.body.classList.toggle('landing',landing);
@@ -416,6 +423,7 @@ async function readMember(r,force=false){
     if(reload){reload.disabled=true;reload.textContent='Kontrol ediliyor…'}
     const log=await groupAPI.log(r,state,ctrl.signal,force);
     if(memberCtrl!==ctrl||memberSelected?.tag!==r.tag)return;
+    applyLayouts(log.layout,r.tag);
     selectedLog=battleEvents(log,r)
     if(s.groupId===state.groupId&&s.season===state.season&&s.profile?.tag===r.tag)s.log=log
    }
@@ -537,7 +545,7 @@ $('#search').onsubmit=e=>{e.preventDefault();$('#tag').blur();load(normalize($('
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(timer);clearTimeout(collectorTimer)}else if(s.profile&&!busy){if(ttl)load(s.profile.tag,true);else if(collection)collect(collection)}});
 setInterval(timeLeft,1000);
 home();
-window.addEventListener('offline',()=>{clearTimeout(timer);clearTimeout(collectorTimer);syncBar()});
+window.addEventListener('offline',()=>{clearTimeout(timer);clearTimeout(collectorTimer);collection?.ctrl?.abort();syncBar()});
 function reconnect(){
  if(!document.hidden&&s.profile&&groupAPI.signedIn()&&!busy)load(s.profile.tag,true,true)
 }

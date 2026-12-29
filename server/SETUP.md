@@ -52,3 +52,10 @@ Ana yönetici dışındaki hesaplar için yasaklama oturumu anında geçersiz k�
 
 ## Haftalık savunma düzenleri
 activity.sql sonrasında defense.sql uygulanır. defense.ts ayrı bir defense Edge Function olarak çalışır. LigArena oturumu ve roller her çağrıda la_defense içinde doğrulanır. Doğrudan tablo erişimi kapalıdır. Yönetici ve yardımcı düzen ekleyebilir. Görüntüler yüklenmeden önce tarayıcıda JPEG olarak yeniden kodlanır. En fazla 350 kayıt saklanır. 35 günden eski kayıtlar sonraki kayıtta temizlenir. Supercell API köy görseli sağlamadığı için eşleşmeler yönetici beyanıdır.
+
+## Grup analizi ve anti-meta
+ranked.ts, haftalık grup yanıtındaki mevcut düzen alanlarını kontrol eder. Açık bir düzen kimliği, oyun bağlantısı veya izinli görsel yoksa eşleşme döndürmez. Oyuncu istatistiklerinden konum çıkarılmaz. Yönetici paylaşımları ve taktik şemalar ayrı gösterilir.
+
+defense.ts üzerinden yetkili katalog sorgusu, ClashCodes BB kategori sayfasından en fazla dört açık kaynak sayfasını kontrol eder. Dış isteğe oyuncu veya oturum bilgisi eklenmez. Erişilebilen oyun bağlantıları aynı BB seviyesiyle sınırlandırılır. Başarılı sonuçlar çalışan sunucu örneğinde altı saate kadar tutulur. Kaynak erişilemezse sınırlı bir BB 18/19 seçkisi kullanılabilir. Oyunun bağlantıları zamanla geçersiz kılabileceği unutulmamalıdır.
+
+Atölye açıldığında ve görünürken 15 dakikada bir aktif grubun haftalık saldırı kayıtlarını işler. Kapalıyken görev çalıştırmaz. Örnek sayısı kullanıcı seçimine göre ilk 10, 25, 50 veya 100 oyuncudur. Plan adresinde yalnızca BB seviyesi, strateji ve varyasyon bulunur. Oyun tarafından kaydedilen bir yerleşim kimliği olmadan içe aktarma bağlantısı oluşturulamaz.

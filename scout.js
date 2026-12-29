@@ -31,6 +31,7 @@ const scout=(()=>{
   if(!landing&&s.tier!==35&&$('#summary img'))$('#summary img').hidden=true
   cards.hidden=!active||(!landing&&!weekly&&!legend&&s.kind!=='missing')
   cards.innerHTML=cards.hidden?'':(portal.level()&&s.profile?wrap('mine','Oyuncu orduları','swords','Saldırı ve savunma'):'')+
+    (portal.level()>=3&&weekly?wrap('anti','Anti-meta atölyesi','target','Plan ve oyun linkleri'):'')+
     (portal.level()>=3&&weekly?wrap('lineups','Savunma düzenleri','shield','Görüntüler ve linkler'):'')+
     (portal.level()&&weekly?wrap('group','Grup orduları','users','İlk 10 oyuncu'):'')+
     (portal.level()?wrap('meta','Popüler ordular','crown','Dünya ilk 10'):'')+wrap('world','Efsane I','trophy','Dünya ilk 100')+
@@ -268,6 +269,6 @@ const scout=(()=>{
  }
  window.addEventListener('la:session',reset)
  window.addEventListener('la:access',()=>{reset();$('#dialog').close();$('#modal').replaceChildren();render()})
- return {render,clan:c=>open('clan',c)}
+ return {render,battles,clan:c=>open('clan',c)}
 })()
 scout.render()
