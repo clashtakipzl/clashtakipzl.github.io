@@ -31,6 +31,7 @@ const scout=(()=>{
   if(!landing&&s.tier!==35&&$('#summary img'))$('#summary img').hidden=true
   cards.hidden=!active||(!landing&&!weekly&&!legend&&s.kind!=='missing')
   cards.innerHTML=cards.hidden?'':(portal.level()&&s.profile?wrap('mine','Oyuncu orduları','swords','Saldırı ve savunma'):'')+
+    (portal.level()>=3&&weekly?wrap('lineups','Savunma düzenleri','shield','Görüntüler ve linkler'):'')+
     (portal.level()&&weekly?wrap('group','Grup orduları','users','İlk 10 oyuncu'):'')+
     (portal.level()?wrap('meta','Popüler ordular','crown','Dünya ilk 10'):'')+wrap('world','Efsane I','trophy','Dünya ilk 100')+
     (weekly?wrap('compare','Karşılaştır','chart-column','İki oyuncu'):'')+portal.cards(wrap)
@@ -98,6 +99,7 @@ const scout=(()=>{
    (!eliteEntries?(eliteError?'':'<p class="labnote">Savaşlar yükleniyor…</p>'):!rows.length?'<p class="labnote">Son kayıtlarda Efsane I savaşı yok.</p>':
     '<div class="labtitle">'+icon('swords')+' Son Efsane savaşları</div>'+
     metrics([['Alınan yıldız',n(at.reduce((a,b)=>a+b.stars,0))+' / '+at.length+' saldırı'],['Verilen yıldız',n(df.reduce((a,b)=>a+b.stars,0))+' / '+df.length+' savunma']])+
+    ['atk','def'].map(side=>leagueCoach.form(rows.map(x=>({type:x.attack?'atk':'def',stamp:x.date,stars:x.stars,auto:x.automatic})),side)).join('')+
     [...days.entries()].map(([day,list])=>{
      const own=list.filter(x=>x.attack),other=list.filter(x=>!x.attack)
      const stat=xs=>xs.length?xs.length+' maç · '+xs.reduce((a,b)=>a+b.stars,0)+' ★':'—'

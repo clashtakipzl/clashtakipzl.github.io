@@ -13,18 +13,19 @@ function forgetSession(){storeTab(tabKey);storeTab(playerKey)}
 window.addEventListener('la:home',()=>storeTab(playerKey))
 const can=()=>me&&(me.owner||me.helper)&&!me.change
 const label=()=>me?.owner?'Ana yönetici':me?.helper?'Yönetici yardımcısı':'Üye'
-const errors={delete_check:'Üyenin e-postasını ve kendi yönetici parolanı kontrol et.',order_protected:'Bu hesabın açık veya onaylanmış ödeme kaydı var. Silme kapalı, hesabı yasaklayabilirsin.', restricted:'Bu işlem hesabına açık değil.',closed:'Satışlar kapalı.',bad_input:'Form bilgilerini ve bağlantıyı kontrol et.',current_plan:'Aktif paketin bitince farklı bir paket seçebilirsin.',pending_order:'Açık bir talebin var.',iban:'Geçerli bir TR IBAN ve alıcı adı gir.',order_state:'Durum değişti. Listeyi yenile.',quota:'Bu dönemin soru hakkı doldu.',duplicate:'Bu düzen zaten kayıtlı.',denied:'Site bağlantısını kontrol et.',invalid:'Alanları kontrol et. Yeni parola en az 10 karakter, en fazla 72 bayt olmalı.',taken:'Bu e-posta kullanılamıyor.',login:'Giriş bilgilerini veya kurtarma kodunu kontrol et.',gate:'Panel parolası hatalı.',forbidden:'Bu bölüm için yetkin yok.',expired:'Oturum kapandı. Lütfen tekrar giriş yap.',slow:'İstek sınırına ulaştın. Bir süre sonra tekrar dene.',unavailable:'Sunucuya ulaşılamadı. Yeniden dene.',clash:'Supercell şu anda yanıt vermiyor.',missing:'Klan bulunamadı. Oyuncu etiketi yerine klan etiketini gir.',conflict:'Başka bir yönetici kadroyu değiştirdi. Son listeyi yükleyip seçimini yeniden yap.',private:'Klanın savaş günlüğü herkese açık değil.',noRound:'Bu tur için savaş bilgisi henüz yok.',past:'Geçmiş saldırı arşivi şu an yanıt vermiyor.',change:'İlk girişte parolanı yenile.'}
+const errors={full:'Düzen arşivi doldu. Eski kayıtları kontrol et.',delete_check:'Üyenin e-postasını ve kendi yönetici parolanı kontrol et.',order_protected:'Bu hesabın açık veya onaylanmış ödeme kaydı var. Silme kapalı, hesabı yasaklayabilirsin.', restricted:'Bu işlem hesabına açık değil.',closed:'Satışlar kapalı.',bad_input:'Form bilgilerini ve bağlantıyı kontrol et.',current_plan:'Aktif paketin bitince farklı bir paket seçebilirsin.',pending_order:'Açık bir talebin var.',iban:'Geçerli bir TR IBAN ve alıcı adı gir.',order_state:'Durum değişti. Listeyi yenile.',quota:'Bu dönemin soru hakkı doldu.',duplicate:'Bu düzen zaten kayıtlı.',denied:'Site bağlantısını kontrol et.',invalid:'Alanları kontrol et. Yeni parola en az 10 karakter, en fazla 72 bayt olmalı.',taken:'Bu e-posta kullanılamıyor.',login:'Giriş bilgilerini veya kurtarma kodunu kontrol et.',gate:'Panel parolası hatalı.',forbidden:'Bu bölüm için yetkin yok.',expired:'Oturum kapandı. Lütfen tekrar giriş yap.',slow:'İstek sınırına ulaştın. Bir süre sonra tekrar dene.',unavailable:'Sunucuya ulaşılamadı. Yeniden dene.',clash:'Supercell şu anda yanıt vermiyor.',missing:'Klan bulunamadı. Oyuncu etiketi yerine klan etiketini gir.',conflict:'Başka bir yönetici kadroyu değiştirdi. Son listeyi yükleyip seçimini yeniden yap.',private:'Klanın savaş günlüğü herkese açık değil.',noRound:'Bu tur için savaş bilgisi henüz yok.',past:'Geçmiş saldırı arşivi şu an yanıt vermiyor.',change:'İlk girişte parolanı yenile.'}
 async function api(action,body={},keepalive=false){
  const key=token,ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),33000)
  let x
  try{
-  const r=await fetch(url,{method:'POST',headers:{apikey,'Content-Type':'application/json',...(key?{'x-arena':key}:{})},body:JSON.stringify({...body,action}),signal:ctrl.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',keepalive})
+  const r=await fetch(action==='defense'?url.replace(/club$/,'defense'):url,{method:'POST',headers:{apikey,'Content-Type':'application/json',...(key?{'x-arena':key}:{})},body:JSON.stringify({...body,action}),signal:ctrl.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',keepalive})
   x=await r.json()
  }catch{throw Error(errors.unavailable)}finally{clearTimeout(stop)}
  if(key!==token)throw Error('Oturum değişti.')
  if(x.error){
   if(x.error==='expired'){clear();go('login');warn(errors.expired)}
   if(x.error==='forbidden'&&me?.helper){me.helper=false;drop();updateTop();if(!root.hidden)go('account')}
+  if(action==='defense'&&x.error==='conflict')throw Error('Düzen başka bir panelden değişti. Oyuncuyu tekrar aç.')
   throw Error(errors[x.error]||errors.unavailable)
  }
  return x
@@ -115,7 +116,7 @@ function accountPage(){
  </section></div>`
 }
 let memberPage=0,memberSize=6,memberEpoch=0
-const category={league:'Lig grubu',group_logs:'Toplu savaş kaydı',player_log:'Oyuncu günlüğü',leaders:'Dünya sıralaması',battles:'Savaş geçmişi',clan:'Klan bilgisi',round:'Lig turu',past:'Klan geçmişi',season:'Lig sezonu',history:'Kadro arşivi',village:'Köy gelişimi',layouts:'Köy düzenleri',questions:'Strateji soruları',shop:'Paketler',members:'Üye yönetimi',orders:'Ödeme yönetimi'}
+const category={defense_maps:'Savunma düzenleri',league:'Lig grubu',group_logs:'Toplu savaş kaydı',player_log:'Oyuncu günlüğü',leaders:'Dünya sıralaması',battles:'Savaş geçmişi',clan:'Klan bilgisi',round:'Lig turu',past:'Klan geçmişi',season:'Lig sezonu',history:'Kadro arşivi',village:'Köy gelişimi',layouts:'Köy düzenleri',questions:'Strateji soruları',shop:'Paketler',members:'Üye yönetimi',orders:'Ödeme yönetimi'}
 const roleName=m=>m.banned?'Yasaklı':m.owner?'Ana yönetici':m.helper?'Yardımcı':m.blocked?'Yardımcı yetkisi kapalı':'Üye'
 const activityName=r=>category[r?.op]||'Kayıt yok'
 function memberActions(m){
@@ -425,6 +426,7 @@ function resultsView(){
  ${group.map((r,i)=>`<div class="cteam ${r.tag===tag?'ourteam':''}"><span>${verified?i+1+'. ':''}${h(r.name)}</span><span>${r.wins}</span><span>${r.stars}</span><span>${r.against}</span><b>${r.points}</b></div>`).join('')}
  <p>${verified?'G, galibiyet sayısıdır. Toplama her galibiyet için 10 yıldız eklenir.':'Kayıtlar eksik veya uyuşmuyor. Görünen toplamlar yalnızca yüklenen maçlara ait.'}</p>`:`<p>${g.pending?'Sonuçlar alınıyor…':'Grubun tüm klanlarına ait sonuçlar alınamadı.'}</p>${g.failed?link('retry','Yeniden dene','refresh-cw','soft'):''}`}
  </section></div>
+ ${leagueCoach.matrix(WarBook.rounds(series,ranking))}
  <section class="cbox"><div class="cbar"><h3>Lig oyuncuları</h3>${link('fromseason','Kadro kur','users','soft')}</div>
  <p>${h(month(y))} · ${ranking.length} oyuncu. Sıralama alınan yıldız, ortalama yıkım ve daha az verilen yıldız sırasıyla hesaplanır. Çizgi savunma olmadığını gösterir.</p>
  ${starTable(ranking,false,true)}</section>`

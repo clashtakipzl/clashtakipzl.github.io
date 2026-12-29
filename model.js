@@ -90,7 +90,7 @@ function calc(rows,league){
   const locked=done?r.rank<=up:rows.filter(o=>o!==r&&ceiling(o)>=r.cups).length<up;
   const out=done?r.rank>up:rows.filter(o=>o!==r&&o.cups>ceiling(r)).length>=up;
   return Object.assign(r,{expectedRank:Math.round(x.rankSum/trials),first:x.first*100/trials,chance:100*x.prom/trials,risk:100*x.dem/trials,expected:Math.round(x.total/trials),
-   forecast:{best:places[lo],worst:places[hi],low:scores[lo],high:scores[hi],target:targets[trials/2],safeTarget:targets[hi],locked,out,ceiling:ceiling(r)}})
+   forecast:{thresholds:targets,best:places[lo],worst:places[hi],low:scores[lo],high:scores[hi],target:targets[trials/2],safeTarget:targets[hi],locked,out,ceiling:ceiling(r)}})
  })
 }
 
@@ -104,6 +104,26 @@ function example(){
  rows.forEach((r,i)=>{r.rank=i+1;if(i<20)r.name=names[i];else r.name=names[i%20]+' '+(i+1)});
  return rows;
 }
-return {calc,rules,week,example};
+// The threshold includes the extra trophy needed to avoid a tie.
+function scenario(r,max,attack,defense,goal){
+ const a=max-r.a,d=max-r.d,thresholds=r.forecast?.thresholds;
+ if(!thresholds?.length||![a,d,goal,r.cups].every(x=>Number.isInteger(x)&&x>=0)||![attack,defense].every(x=>Number.isFinite(x)&&x>=0&&x<=40))return null;
+ const off=Math.round(a*attack),hold=Math.round(d*defense),finish=r.cups+off+hold;
+ const minimum=(count,other)=>count?Math.max(0,Math.ceil((goal-r.cups-other)*10/count)/10):null;
+ let above=0,tied=0;
+ for(const t of thresholds){
+  if(finish>=t)above++;
+  else if(finish===t-1)tied++
+ }
+ return {off,hold,finish,diff:finish-goal,needA:minimum(a,hold),needD:minimum(d,off),above,tied,trials:thresholds.length}
+}
+function recentForm(log,side){
+ const list=(log||[]).filter(e=>e.type===side&&!e.auto&&Number.isFinite(e.stamp)&&e.stamp>0&&Number.isInteger(e.stars)&&e.stars>=0&&e.stars<=3).sort((a,b)=>b.stamp-a.stamp);
+ if(!list.length)return null;
+ const avg=xs=>xs.reduce((n,e)=>n+e.stars,0)/xs.length;
+ const current=list.slice(0,5),previous=list.slice(5,10);
+ return {games:current.reverse(),mean:avg(current),change:previous.length===5?Math.round((avg(current)-avg(previous))*10)/10:null}
+}
+return {calc,rules,week,example,scenario,recentForm};
 })();
 if(typeof module!=='undefined')module.exports=arenaModel;

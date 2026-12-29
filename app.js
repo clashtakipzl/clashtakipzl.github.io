@@ -254,6 +254,7 @@ function stamp(){
 }
 const zoneTitle={up:'Yükselme',stay:'Ligde kalma',down:'Düşme'};
 function render(){
+ window.defenseView?.check();
  const l=s.league,p=s.profile,landing=s.kind==='landing',empty=s.kind==='missing',sample=s.kind==='demo',manual=s.kind==='manual';
  const me=p&&s.rows.find(r=>r.tag===p.tag);
  document.body.classList.toggle('landing',landing);
@@ -280,6 +281,7 @@ function render(){
   const gap=(!l.up||!cutoff||l.incomplete)?'':me.cups===cutoff.cups?'Yükselme sınırında kupa eşitliği':me.rank<=l.up?(me.cups-cutoff.cups)+' kupa öndesin · '+(l.up+1)+'. sıraya göre':(cutoff.cups-me.cups+1)+' kupa daha · '+l.up+'. sırayı geçmek için';
   $('#notice').innerHTML=`<button class="notice mypos" data-action="me"><b>${me.rank}. sıra</b> · ${fmt(me.cups)} kupa · Yükselme şansı ${promotionLabel(me)} ${icon('chevron-right')}</button>${gap?'<div class="gapinfo">'+gap+'</div>':''}`
  }
+ if(me)$('#notice').insertAdjacentHTML('beforeend',leagueCoach.entry(me));
  if(s.kind==='group'&&!l.trends)note('Grup veya savaş sayıları eksik. Yetersiz veriden tahmin üretilmedi.');
  if(l.trends){
   $('#overview').hidden=false;
@@ -424,11 +426,11 @@ function paintMember(){
  el.innerHTML=`<div class="profileline"><span>${esc(r.tag)} · ${esc(s.league.title)}${s.kind==='demo'?' · Örnek':''}</span>${real?'<button class="iconbtn '+(isFav(r.tag)?'marked':'')+'" data-save="'+esc(r.tag)+'" aria-label="Favoriyi değiştir">'+icon('star',17)+'</button>':''}</div>
  <div class="quick"><span><small>Sıra</small><b>${r.rank} / ${s.rows.length}</b></span><span><small>Kupa</small><b>${fmt(r.cups)}</b></span><span><small>Yükselme</small><b class="good">${promotionLabel(r)}</b></span></div>
  <div class="switches">${tabs.map(([k,title,n])=>`<button class="${view===k?'sel':''}" data-view="${k}">${title}${n==null?'':' ('+n+')'}</button>`).join('')}</div><div id="journal"></div>`;
- if(real&&s.kind==='group'&&portal.level())el.querySelector('.quick').insertAdjacentHTML('afterend','<button class="wide scout-player" data-scout-player="'+esc(r.tag)+'">'+icon('swords',16)+' Ordular ve son savaşlar '+icon('chevron-right',16)+'</button>');
+ if(real&&s.kind==='group'&&portal.level())el.querySelector('.quick').insertAdjacentHTML('afterend',(portal.level()>=3?'<button class="wide scout-player" data-lineup="'+esc(r.tag)+'">'+icon('shield',16)+' Savunma düzeni '+icon('chevron-right',16)+'</button>':'')+'<button class="wide scout-player" data-scout-player="'+esc(r.tag)+'">'+icon('swords',16)+' Ordular ve son savaşlar '+icon('chevron-right',16)+'</button>');
  const box=$('#journal');
  if(view==='analysis'){
   const need=r.delta==null||r.rank<=s.league.up||!s.league.trends||s.league.trends.done?null:Math.max(0,1-r.delta);
-  box.innerHTML=recentBattle(selectedLog)+metrics([['Yüzdelik dilim','İlk '+percent(r.top)],['Tahmini sıra',r.expectedRank?r.expectedRank+'.':'—'],['Tahmini son kupa',r.expected??'—'],['Birincilik şansı',percent(r.first)],['Ligde kalma',r.chance==null?'—':percent(Math.max(0,100-r.chance-r.risk))],['Düşme ihtimali',percent(r.risk)],['Kalan saldırı',hasCounts?max-r.a:'—'],['Kalan savunma',hasCounts?max-r.d:'—'],['Sınırla fark',r.delta==null?'—':(r.delta>0?'+':'')+r.delta],['En yüksek olası kupa',hasCounts?r.cups+(2*max-r.a-r.d)*40:'—']])+
+  box.innerHTML=leagueCoach.entry(r)+recentBattle(selectedLog)+metrics([['Yüzdelik dilim','İlk '+percent(r.top)],['Tahmini sıra',r.expectedRank?r.expectedRank+'.':'—'],['Tahmini son kupa',r.expected??'—'],['Birincilik şansı',percent(r.first)],['Ligde kalma',r.chance==null?'—':percent(Math.max(0,100-r.chance-r.risk))],['Düşme ihtimali',percent(r.risk)],['Kalan saldırı',hasCounts?max-r.a:'—'],['Kalan savunma',hasCounts?max-r.d:'—'],['Sınırla fark',r.delta==null?'—':(r.delta>0?'+':'')+r.delta],['En yüksek olası kupa',hasCounts?r.cups+(2*max-r.a-r.d)*40:'—']])+
    (need!=null?'<p>'+(need?'Bugünkü yükselme sınırını geçmek için '+need+' kupa daha gerekiyor.':'Şu an yükselme sınırının üzerinde.')+' Sınır diğer oyuncuların sonuçlarıyla değişir.</p>':'')+
    outlook(r,s.league)+'<p>'+modelNote(s.league)+'</p>';
  }else{
@@ -437,12 +439,14 @@ function paintMember(){
   const rated=matches.filter(e=>Number.isFinite(e.stars)),triples=rated.filter(e=>e.stars===3).length;
   const gains=events.filter(e=>Number.isFinite(e.gain)),points=gains.reduce((sum,e)=>sum+e.gain,0);
   const msg=logError||(!selectedLog?'Savaşlar sorgulanıyor…':s.kind==='manual'&&!events.length?'Elle girilen sayılarda tekil savaş kayıtları yok.':!events.length?(recordCount===0?'Henüz bu türde bir savaş yok.':'Kaynak bu savaşların ayrıntısını göndermedi.'):'');
-  box.innerHTML=(events.length?metrics([[atk?'Ortalama yıldız':'Verilen yıldız ort.',mean('stars')],[atk?'Ortalama yıkım':'Alınan yıkım',mean('dmg')==='—'?'—':'%'+mean('dmg')],[atk?'Üç yıldız oranı':'Üç yıldız engelleme',rated.length?percent((atk?triples:rated.length-triples)*100/rated.length):'—'],['Kayıtlardaki kupa',gains.length?fmt(points):'—']]):'')+
+  box.innerHTML=(!atk&&s.kind==="group"&&portal.level()>=3?'<div id="defense-slot"></div>':'')+(events.length?metrics([[atk?'Ortalama yıldız':'Verilen yıldız ort.',mean('stars')],[atk?'Ortalama yıkım':'Alınan yıkım',mean('dmg')==='—'?'—':'%'+mean('dmg')],[atk?'Üç yıldız oranı':'Üç yıldız engelleme',rated.length?percent((atk?triples:rated.length-triples)*100/rated.length):'—'],['Kayıtlardaki kupa',gains.length?fmt(points):'—']]):'')+
+   leagueCoach.form(events,view)+
    (msg?'<p class="logMsg">'+esc(msg)+'</p>':'')+
    (events.length&&recordCount!=null&&recordCount!==events.length?'<p class="logMsg">'+recordCount+' savaşın '+events.length+' kaydı mevcut. Ortalamalar görünen kayıtlara aittir.</p>':'')+
    events.map(e=>eventHTML({...e,player:e.auto?'Otomatik savunma':e.opp||e.oppTag||'Rakip bilgisi yok',opp:null,change:(e.oppTag||'')+(e.duration?' · '+e.duration+' sn':'')||undefined})).join('')+
    (s.kind==='group'?'<button class="wide" data-action="reloadLog">'+icon('refresh-cw',16)+' Savaşları yenile</button>':'')
  }
+ if(view==='def'&&$('#defense-slot'))window.defenseView?.inline(r);
  $('#dialog').scrollTop=oldScroll
 }
 
@@ -488,7 +492,7 @@ const actions={
  events:()=>{$('#dashboard').className='showfeed';$('#tabs button').className='';$('#tabs button+button').className='active'},
  help:()=>modal('Lig takibi nasıl çalışır?',`<p>Clash of Clans profilindeki # ile başlayan etiketi veya oyuncu bağlantısını yapıştır. İlk girişte etiket alanı boştur. Favorilerin hesabına kaydedilir.</p>
  <h3>Haftalık grup</h3><p>Oyuncunun aktif grubu sezon, lig ve etiket üzerinden doğrulanır. Grup üyesine dokunarak o oyuncunun saldırı ve savunma kayıtlarını incele. Efsane I ekranında dünya ilk 100 sıralaması ve oyuncunun son savaşları yer alır.</p>
- <h3>Savaş akışı</h3><p>Sayfa açıkken iki kontrol arasında değişen saldırı, savunma, kupa ve sıralar gösterilir. Değişim saati tespit anıdır. Ayrıntılı savaşlarda kaynağın bildirdiği saat kullanılır. Tümü sekmesi her karşılaşmayı saldıran taraf üzerinden bir kez gösterir. Savunma sekmesinde aynı maçın savunmadaki oyuncuya kalan kupası gösterilir. Sonuçlar gecikebilir veya toplu gelebilir. Devam eden saldırı bilgisi sunulmaz.</p>
+ <h3>Kupa planı</h3><p>Haftalık grupta kendi sıranın altından veya diğer oyuncuların Analiz sekmesinden açabilirsin. Kalan maçlar için ortalama kupayı değiştirip hedefi dene. Savaş sekmelerinde son beş kayıt önceki beş ile karşılaştırılır.</p> <h3>Savaş akışı</h3><p>Sayfa açıkken iki kontrol arasında değişen saldırı, savunma, kupa ve sıralar gösterilir. Değişim saati tespit anıdır. Ayrıntılı savaşlarda kaynağın bildirdiği saat kullanılır. Tümü sekmesi her karşılaşmayı saldıran taraf üzerinden bir kez gösterir. Savunma sekmesinde aynı maçın savunmadaki oyuncuya kalan kupası gösterilir. Sonuçlar gecikebilir veya toplu gelebilir. Devam eden saldırı bilgisi sunulmaz.</p>
  <h3>Yüzde hesabı</h3><p>İlk yüzde, sıranın grup büyüklüğüne oranıdır. Lig kurallarına ve grup büyüklüğüne göre yükselme ve düşme sınırları yuvarlanır. Eşit kupada kaynağın sırası esas alınır.</p>
  <p>2.400 simülasyonda tüm kalan hakların kullanılacağı varsayılır. Başlangıç ortalaması saldırıda 31, savunmada 9 kupadır. Saldırı ve savunma performansı ayrı tahmin edilir. Tüm saldırılar yüklenince ortalamalar gerçek kupa dağılımıyla güncellenir. Kalan saldırılar ve savunmalar rastgele eşleştirilir ve maç başına 40 kupa paylaştırılır. Eşit tahminlerde sıra kura ile belirlenir. Yüzdeler resmî sonuç veya garanti değildir.</p><button class="wide" data-action="import">Kendi grup listemi gir</button><button class="wide" data-action="sample">Örnek grubu incele</button>`),
  sample:()=>{$('#dialog').close();demo()},

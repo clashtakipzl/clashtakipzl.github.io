@@ -227,5 +227,5 @@ const portal=(()=>{
   if(verify[k]&&confirm(verify[k]))run(k,{id,confirmed:k==='approve'})
  })
  window.addEventListener('la:session',close)
- return {nav,cards,bind,level}
+ return {nav,cards,bind,level,manager,defense:body=>available('layouts')?api('defense',body):Promise.reject(Error('Erişim kapalı'))}
 })()

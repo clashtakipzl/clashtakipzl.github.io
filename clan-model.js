@@ -51,6 +51,22 @@ const WarBook=(()=>{
  function lastFinished(wars){
   return wars.filter(w=>w.state==='warEnded'&&w.end).reduce((last,w)=>!last||w.end>last.end?w:last,null)
  }
- return {events,ranking,outcome,standings,lastFinished}
+ function rounds(wars,rows){
+  const series=wars.filter(w=>['warEnded','inWar'].includes(w.state)&&w.players.length);
+  const members=series.map(w=>new Map(w.players.map(p=>[p.tag,p])));
+  const grid=rows.map(r=>{
+   const cells=series.map((w,i)=>{
+    const p=members[i].get(r.tag);
+    if(!p)return 'bench';
+    if(!p.attacks.length)return w.state==='inWar'?'open':'miss';
+    const stars=p.attacks[0].stars;
+    return Number.isInteger(stars)&&stars>=0&&stars<=3?stars:'unknown'
+   });
+   const goal=cells.includes('unknown')?null:Math.max(0,8-cells.reduce((v,n)=>typeof n==='number'?v+n:v,0));
+   return {name:r.name,tag:r.tag,cells,goal}
+  });
+  return {series,grid}
+ }
+ return {events,ranking,outcome,standings,lastFinished,rounds}
 })();
 if(typeof module!=='undefined')module.exports=WarBook;
