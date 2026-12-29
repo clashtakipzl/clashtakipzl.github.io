@@ -589,7 +589,7 @@ document.addEventListener('click',async ev=>{
    try{
     const access=await api('pulse',{active:true})
     if(!allowed()||!access.owner||access.change)return
-    const {openLab}=await import('./lab19.js?v=1')
+    const {openLab}=await import('./lab19.js?v=2')
     openLab(allowed)
    }finally{b.disabled=false}
    return
