@@ -178,6 +178,7 @@ function go(next){
  <div id="cmsg" role="status"></div><div id="cbody"></div>`
  const out=$('#cbody')
  if(next==='admin'){out.innerHTML=`<div class="ctitle"><div><span class="eyebrow">YÖNETİCİ</span><h1>Üye takibi</h1></div>${link('refreshM','Yenile','refresh-cw','soft')}</div>
+ <div class="ctools">${link("lab19","BB19 · Savunma atölyesi","swords","gold")}</div>
  ${portal.nav()}<div id="mstats"></div><div class="cbox"><div class="cbar"><input type="search" id="msearch" placeholder="Ad veya e-posta ara" aria-label="Üye ara" value="${h(termM)}">${link('online',onlineOnly?'Tüm üyeler':'Çevrimiçi','wifi','soft')}</div><div class="mfilters"><select id="memberFilter" aria-label="Üye filtresi">${[['all','Tüm üyeler'],['day','Son 24 saat'],['helper','Yardımcılar'],['banned','Yasaklılar'],['blocked','Yardımcı erişimi kapalı']].map(([k,n])=>`<option value="${k}" ${memberFilter===k?'selected':''}>${n}</option>`).join('')}</select>
  <select id="memberSort" aria-label="Üye sırası">${[['seen','Son görülen'],['today','Bugünkü istek'],['hits','Toplam istek'],['total','En uzun süre'],['created','Yeni kayıtlar']].map(([k,n])=>`<option value="${k}" ${memberSort===k?'selected':''}>${n}</option>`).join('')}</select></div><div id="mlist"></div><div id="member-pages"></div></div>
  <p class="chint">İstekler bu güncellemeden itibaren sayılır. Otomatik yenilemeler ve önbellek yanıtları dahildir. Toplu sorgu bir istektir. Oturum kontrolleri sayılmaz. Son 100 saniyede etkin sekmesi olanlar çevrimiçi görünür. Saatler Türkiye saatidir.</p>
@@ -581,6 +582,18 @@ document.addEventListener('click',async ev=>{
  const [a,v]=b.dataset.c.split(':')
  if($('#cmsg'))$('#cmsg').textContent=''
  try{
+  if(a==='lab19'){
+   if(!me?.owner||me.change||screen!=='admin'||root.hidden)return
+   const session=token,allowed=()=>!!(session&&session===token&&me?.owner&&!me.change&&screen==='admin'&&!root.hidden)
+   b.disabled=true
+   try{
+    const access=await api('pulse',{active:true})
+    if(!allowed()||!access.owner||access.change)return
+    const {openLab}=await import('./lab19.js?v=1')
+    openLab(allowed)
+   }finally{b.disabled=false}
+   return
+  }
   if(a==='clanArmies'&&can()&&data){scout.clan(data.clan);return}
   if(a==='retryResume'&&!me){await resume();return}
   if(a==='close'){popup.close();return}
@@ -693,3 +706,4 @@ updateTop()
 resume()
 popup.onclose=()=>{popup.innerHTML=''}
 })();
+
