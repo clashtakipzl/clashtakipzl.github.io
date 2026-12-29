@@ -94,3 +94,8 @@
 #lu-edit label{height:auto;background:none;border:none;padding:0;color:#ccdaeb}
 #lu-edit input[type=file]{font-size:.8rem;padding:9px}
 #defense-slot .lu-img img{max-height:235px;object-fit:contain;background:#0c1018}
+.lu-duel{display:grid;gap:4px;border-left:3px solid var(--green);background:#102429;padding:10px 12px;border-radius:2px 10px 10px 2px;margin:9px 0;overflow-wrap:anywhere}
+.lu-duel span,.lu-row small.lu-scored{color:var(--green);font-size:.78rem;font-weight:800}
+.lu-meta{color:var(--muted);font-size:.89rem;margin-top:6px}
+#syncbar.offline #synctime{color:#ffce79}
+@media(prefers-reduced-motion:no-preference){#syncnow.is-updating svg{animation:sync-turn 1.15s linear infinite}@keyframes sync-turn{to{transform:rotate(360deg)}}}

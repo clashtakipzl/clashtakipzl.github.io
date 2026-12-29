@@ -72,6 +72,7 @@ function showCollection(c){
  }
  s.events=[...all,...c.moves.filter(e=>e.type==='move'||!complete)].sort((a,b)=>b.stamp-a.stamp);
  s.coverage=fmt(covered)+' / '+fmt(total)+' saldırı kaydı'+(total?' · %'+Math.floor(100*covered/total):'');
+ window.defenseView?.update();
  const sign=s.rows.map(r=>[r.tag,r.a,r.d,r.cups].join(':')).join(',');
  if(complete&&sign!==c.sign&&s.league.trends){
   for(const r of s.rows){
@@ -86,7 +87,11 @@ async function collect(c){
  clearTimeout(collectorTimer);
  const priority=r=>c.priority.has(r.tag)?0:isFav(r.tag)?1:2;
  const pending=s.rows.filter(r=>r.a>0&&(c.attacks.get(r.tag)?.length||0)<r.a&&(c.retry.get(r.tag)||0)<Date.now()).sort((a,b)=>priority(a)-priority(b)).slice(0,8);
- if(!pending.length)return;
+ if(!pending.length){
+  const retry=s.rows.filter(r=>r.a>0&&(c.attacks.get(r.tag)?.length||0)<r.a).map(r=>c.retry.get(r.tag)).filter(Number.isFinite)
+  if(retry.length&&ttl)collectorTimer=setTimeout(()=>collect(c),Math.max(1000,Math.min(...retry)-Date.now()))
+  return
+ }
  c.busy=true;const started=Date.now();let failed=false;
  const ctrl=c.ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),33000);
  try{
@@ -120,6 +125,7 @@ async function load(tag,auto=false,force=false){
  clearTimeout(lookupTimer);
  if(!valid(tag)){note('Geçerli bir oyuncu etiketi gir. Etiketi oyun profilinden kopyalayabilirsin.');return}
  if(auto&&busy)return;
+ if(auto&&navigator.onLine===false){s.err='Çevrimdışısın.';stamp();note('Çevrimdışısın. Son veriler korunuyor.');return}
  if(!auto&&busy&&lastLookup===tag)return;
  cancel(!auto);lastLookup=tag;busy=true;
  const requested=Date.now(),id=serial,start=week(),same=s.profile?.tag===tag&&s.week===start;
@@ -152,6 +158,7 @@ async function load(tag,auto=false,force=false){
    }
   }
   if(!carry||!auto)reset();
+  if(force&&collection)collection.retry.clear();
   if(!carry&&memberSelected)$('#dialog').close();
   const previousEvents=new Set(s.events);
   s={kind,tier:t,profile,legend:data.legend,rows,league,events,groupId,backend,source:data.source,week:start,season,checked:Date.now(),requested,issue,reason,log,force};
@@ -162,8 +169,8 @@ async function load(tag,auto=false,force=false){
    if(current){
     const changed=current.a!==memberSelected.a||current.d!==memberSelected.d||current.cups!==memberSelected.cups;
     memberSelected=current;
-    if(changed||Date.now()-lastUpdate>30000)readMember(current);
-    else paintMember()
+    if(changed||force||Date.now()-lastUpdate>30000)readMember(current,force);
+    else if(!unchanged)paintMember()
    }
   }
  }catch(e){
@@ -236,9 +243,11 @@ function syncBar(){
  bar.hidden=(s.kind!=='group'&&!s.legend)||!groupAPI.signedIn();
  if(bar.hidden)return;
  const wait=Math.max(0,Math.ceil((nextCheck-Date.now())/1000));
- const status=busy?'Kontrol ediliyor…':!ttl?'Elle yenileme':s.err?'Tekrar denenecek · '+wait+' sn':'Sonraki kontrol · '+wait+' sn';
+ const status=navigator.onLine===false?'Çevrimdışı · Son kayıt':busy?'Kontrol ediliyor…':!ttl?'Elle yenileme':s.err?'Tekrar denenecek · '+wait+' sn':'Sonraki kontrol · '+wait+' sn';
  $('#synctime').innerHTML='<span>Son kontrol '+clock(s.checked)+'</span><span>'+status+'</span>';
- $('#syncnow').disabled=busy
+ $('#syncnow').disabled=busy||navigator.onLine===false;
+ $('#syncnow').classList.toggle('is-updating',busy);
+ bar.classList.toggle('offline',navigator.onLine===false||!!s.err)
 }
 function timeLeft(){
  syncBar();
@@ -395,16 +404,20 @@ function detail(r){
 }
 async function readMember(r,force=false){
  memberCtrl?.abort();const ctrl=memberCtrl=new AbortController(),state=s;
- const deadline=setTimeout(()=>ctrl.abort(),15500);
+ if(force)window.defenseView?.refresh(r.tag);
+ const deadline=setTimeout(()=>ctrl.abort(),21000);
  try{
   lastUpdate=Date.now();logError='';
   if(state.kind==='group'){
    if(!force&&r.tag===state.profile.tag&&state.log)selectedLog=battleEvents(state.log,r);
    else{
-    paintMember();
+    if(!selectedLog)paintMember();
+    const reload=$('[data-action="reloadLog"]');
+    if(reload){reload.disabled=true;reload.textContent='Kontrol ediliyor…'}
     const log=await groupAPI.log(r,state,ctrl.signal,force);
     if(memberCtrl!==ctrl||memberSelected?.tag!==r.tag)return;
     selectedLog=battleEvents(log,r)
+    if(s.groupId===state.groupId&&s.season===state.season&&s.profile?.tag===r.tag)s.log=log
    }
   }else{
    selectedLog=state.events.filter(e=>e.tag===r.tag);
@@ -423,6 +436,7 @@ function paintMember(){
  const real=valid(r.tag),max=s.league.max,hasCounts=r.a!=null&&r.d!=null;
  const tabs=[['atk','Saldırılar',r.a],['def','Savunmalar',r.d],['analysis','Analiz',null]];
  const oldScroll=$('#dialog').scrollTop;
+ const expanded=!!el.querySelector('.lu-find[open]');
  el.innerHTML=`<div class="profileline"><span>${esc(r.tag)} · ${esc(s.league.title)}${s.kind==='demo'?' · Örnek':''}</span>${real?'<button class="iconbtn '+(isFav(r.tag)?'marked':'')+'" data-save="'+esc(r.tag)+'" aria-label="Favoriyi değiştir">'+icon('star',17)+'</button>':''}</div>
  <div class="quick"><span><small>Sıra</small><b>${r.rank} / ${s.rows.length}</b></span><span><small>Kupa</small><b>${fmt(r.cups)}</b></span><span><small>Yükselme</small><b class="good">${promotionLabel(r)}</b></span></div>
  <div class="switches">${tabs.map(([k,title,n])=>`<button class="${view===k?'sel':''}" data-view="${k}">${title}${n==null?'':' ('+n+')'}</button>`).join('')}</div><div id="journal"></div>`;
@@ -446,7 +460,7 @@ function paintMember(){
    events.map(e=>eventHTML({...e,player:e.auto?'Otomatik savunma':e.opp||e.oppTag||'Rakip bilgisi yok',opp:null,change:(e.oppTag||'')+(e.duration?' · '+e.duration+' sn':'')||undefined})).join('')+
    (s.kind==='group'?'<button class="wide" data-action="reloadLog">'+icon('refresh-cw',16)+' Savaşları yenile</button>':'')
  }
- if(view==='def'&&$('#defense-slot'))window.defenseView?.inline(r);
+ if(view==='def'&&$('#defense-slot'))window.defenseView?.inline(r,expanded);
  $('#dialog').scrollTop=oldScroll
 }
 
@@ -520,7 +534,12 @@ $('#find').oninput=e=>{term=e.target.value.toLocaleLowerCase('tr').trim();page=0
 $('#tag').addEventListener('paste',()=>pasted=true);
 $('#tag').addEventListener('input',inputChanged);
 $('#search').onsubmit=e=>{e.preventDefault();$('#tag').blur();load(normalize($('#tag').value))};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else if(s.profile&&ttl&&!busy)load(s.profile.tag,true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(timer);clearTimeout(collectorTimer)}else if(s.profile&&!busy){if(ttl)load(s.profile.tag,true);else if(collection)collect(collection)}});
 setInterval(timeLeft,1000);
 home();
-window.addEventListener('pageshow',e=>{if(e.persisted)home()});
+window.addEventListener('offline',()=>{clearTimeout(timer);clearTimeout(collectorTimer);syncBar()});
+function reconnect(){
+ if(!document.hidden&&s.profile&&groupAPI.signedIn()&&!busy)load(s.profile.tag,true,true)
+}
+window.addEventListener('online',reconnect);
+window.addEventListener('pageshow',e=>{if(e.persisted)reconnect()});

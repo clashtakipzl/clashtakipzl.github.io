@@ -24,3 +24,15 @@ test('accept only official village links',()=>{
  const url='https://link.clashofclans.com/tr/?action=OpenLayout&id=TH18%3ATEST'
  assert(linkOK(url));assert(!linkOK(url.replace('OpenLayout','CopyArmy')));assert(!linkOK(url.replace('.com','.com.bad')));assert(!linkOK('javascript:alert(1)'))
 })
+test('league encounters and own complete defenses stay separate',()=>{
+ const e={type:'atk',tag:'a',oppTag:'b',stars:2,stamp:1}
+ const rows=rates({rows:[{tag:'a',d:3},{tag:'b',d:5}],events:[e,{...e,tag:'b',oppTag:'a',stars:3}],profile:{tag:'a'},log:{defenses:[{stars:2},{stars:2},{stars:3}]}})
+ assert.equal(rows.find(r=>r.tag==='a').seen,3);assert.equal(rows.find(r=>r.tag==='a').rate,2/3)
+ assert.equal(rows.find(r=>r.tag==='b').duel.stars,2)
+})
+test('game links need an actual share code and reject player tags',()=>{
+ const {gameLink}=require('../lineup.js')
+ assert.equal(gameLink('#LQJV0U9VU'),'')
+ assert.equal(gameLink('TH19:HV:TEST_only_123'),'https://link.clashofclans.com/tr/?action=OpenLayout&id=TH19%3AHV%3ATEST_only_123')
+ assert.equal(gameLink('TH19:HV:TEST&foo=bar'),'')
+})

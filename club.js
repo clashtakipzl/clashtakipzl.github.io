@@ -688,6 +688,7 @@ async function resume(){
   $('#message').innerHTML='Oturum doğrulanamadı. <button class="soft" data-c="retryResume">Tekrar dene</button>'
  }finally{buttons.forEach(b=>b.disabled=false)}
 }
+window.addEventListener('online',()=>{if(!token&&!me&&inTab(tabKey)&&!busyForm)resume()})
 updateTop()
 resume()
 popup.onclose=()=>{popup.innerHTML=''}
